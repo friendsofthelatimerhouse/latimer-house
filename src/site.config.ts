@@ -52,19 +52,19 @@ export const org = {
 } as const;
 
 /**
- * THE ORGANIZATION'S ADDRESS. This is the one on the charter, and it is the
- * board's address, the nonprofit's address of record and the mailing
- * address. Checks, correspondence, deliveries and anything legal go here.
+ * THE ORGANIZATION'S MAILING ADDRESS. Checks, correspondence and anything
+ * sent by post go here. Since December 2026 it is the board's P.O. Box;
+ * before that, post went to the charter address on Latimer Lane.
  *
  * The org block above is the HOUSE, and it is a visiting address only.
  *
  * Keep the two apart. Collapsing them loses somebody's donation.
  */
 export const mailing = {
-  streetAddress: "1578 Latimer Lane",
+  streetAddress: "P.O. Box 370",
   addressLocality: "Hendersonville",
   addressRegion: "TN",
-  postalCode: "37075",
+  postalCode: "37077",
 } as const;
 
 /** One line, for prose. */
