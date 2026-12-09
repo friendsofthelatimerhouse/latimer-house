@@ -11,7 +11,7 @@ tags: [Jonathan Latimer, Charles Latimer, Revolution, Saratoga, New London, Stat
 ### History
 ## Before there was a house.
 
-The log house on Wolfpack Way was raised in the 1790's by Charles Latimer, on ground his father had given him. The father is the reason the family was in Sumner County to give anything at all, and his record is worth setting down.
+The log house on Wolfpack Way was built in the 1790's by Charles Latimer, on ground his father had given him. The father is the reason the family was in Sumner County to give anything at all, and his record is worth setting down.
 
 ### New London
 ## Four generations in, and a Mayflower line.
@@ -94,7 +94,7 @@ Witheral was inside Buchanan's Station on September 30, 1792, when a combined fo
 ### The land to Charles
 ## Which is how this house comes to exist.
 
-Jonathan gave land to his son Charles. Charles cut the timber on that ground and raised the house in the 1790's, and it is still standing.
+Jonathan gave land to his son Charles. Charles cut the timber on that ground and built the house in the 1790's, and it is still standing.
 
 Colonel Jonathan Latimer died in 1806, at eighty two. He never seems to have sought much recognition for any of it. He turned up when he was called, which he was, repeatedly, for fifty years.
 

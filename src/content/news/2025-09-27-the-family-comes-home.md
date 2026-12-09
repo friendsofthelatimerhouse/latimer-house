@@ -47,7 +47,7 @@ The family heard from Sumner County Commissioners Jeremy Mansfield, Tim Jones, D
 ### The house
 ## Inside, for the first time.
 
-For many of the descendants, it was their first time inside the house. Charles Latimer raised it in the 1790's, of hand hewn logs cut on this property, on land his father gave him.
+For many of the descendants, it was their first time inside the house. Charles Latimer built it in the 1790's, of hand hewn logs cut on this property, on land his father gave him.
 
 The group walked the grounds, looked up at the stone chimney, and gathered in the front room, where the hewn logs show around the old fireplace. There is a log house inside that brick house, and it was good to stand in it together.
 

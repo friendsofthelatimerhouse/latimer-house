@@ -109,7 +109,7 @@ export const house = {
     "Latimer log house",
   ],
   description:
-    "A hand hewn log house raised in the 1790's in Sumner County, Tennessee, covered in brick in the mid 1900's. The logs are still underneath.",
+    "A hand hewn log house built in the 1790's in Sumner County, Tennessee, covered in brick in the mid 1900's. The logs are still underneath.",
   latitude: 36.39804,
   longitude: -86.58092,
 } as const;
@@ -118,7 +118,7 @@ export const site = {
   url: "https://friendsofthelatimerhouse.org",
   title: "Friends of the Latimer House",
   description:
-    "The Latimer House, a hand hewn log house raised in the 1790's in Gallatin, Sumner County, Tennessee. There is a log house inside that brick house, and we are uncovering it.",
+    "The Latimer House, a hand hewn log house built in the 1790's in Gallatin, Sumner County, Tennessee. There is a log house inside that brick house, and we are uncovering it.",
 } as const;
 
 /**

@@ -18,7 +18,7 @@ A restoration without a number is a wish. This is the point the project stopped 
 ### The committee
 ## Who did the work.
 
-The plan did not come out of a closed room. It came from the Latimer (Brown) House Restoration Ad Hoc Committee, put together from the people with the most reason to care what happens to a log house raised in the 1790's by Charles Latimer, son of Colonel Jonathan Latimer.
+The plan did not come out of a closed room. It came from the Latimer (Brown) House Restoration Ad Hoc Committee, put together from the people with the most reason to care what happens to a log house built in the 1790's by Charles Latimer, son of Colonel Jonathan Latimer.
 
 - **Steven King**, School Board member, whose district includes the house
 - **Jim Latimer**, a direct descendant of the family that built it

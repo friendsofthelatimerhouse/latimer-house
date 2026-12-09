@@ -99,6 +99,8 @@ npm run dev      # http://localhost:4321, or the next free port
 - **No em dashes, ever.** In copy, comments and commit messages.
 - **The 1790's**, always the decade, written with the apostrophe. Never the
   year 1790.
+- The house was **built** in the 1790's, never "raised" (readers take that
+  to mean lifting a house, and it sounds like "raze").
 - **Short name in prose** ("the Latimer House", "Friends of the Latimer
   House"). **Full chartered name** in anything legal: Friends of the Latimer
   House at the William and Martha Brown Park. Never ", Inc."
