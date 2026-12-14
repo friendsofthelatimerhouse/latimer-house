@@ -1,0 +1,215 @@
+---
+/**
+ * The access drive drawing, used twice on /the-restoration/access/: once
+ * for the whole site and once cropped to the entrance, where the pipe,
+ * the ramp and the curb protection are big enough to read.
+ *
+ * One drawing, two windows onto it. Every clickable piece is a
+ * `.part[data-part]`, and the ids match `parts` in src/data/access.ts, so a
+ * selection lights up the same piece in both views.
+ *
+ * Units are feet, near enough, from Cornerstone's sheet C2.0, turned about
+ * ten degrees so Wolfpack Way runs level. The bend and the parcel are
+ * simplified.
+ */
+interface Props {
+  view: "site" | "entrance";
+}
+const { view } = Astro.props;
+const site = view === "site";
+const viewBox = site ? "0 0 400 720" : "212 560 172 116";
+const titleId = `plan-${view}-title`;
+const descId = `plan-${view}-desc`;
+---
+
+<svg class:list={["plan", `plan--${view}`]} viewBox={viewBox} role="img" aria-labelledby={`${titleId} ${descId}`}>
+  <title id={titleId}>{site ? "Site map of the Latimer House access drive" : "The entrance from Wolfpack Way, up close"}</title>
+  <desc id={descId}>
+    {site
+      ? "Wolfpack Way runs along the bottom. A culvert carries the roadside ditch under a short stone ramp into the field. The old driveway continues north about 475 feet to the house parcel at the top."
+      : "The curb is protected with timbers and the sidewalk with doubled plywood. Behind the sidewalk a 12 foot stone ramp runs about 70 feet into the field over a 32 foot pipe laid in the ditch, with riprap at both ends and silt fence beside it."}
+  </desc>
+  {site && (
+    <defs>
+      <pattern id="hatch-ply" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <line x1="0" y1="0" x2="0" y2="4" class="hatch-line" />
+      </pattern>
+      <pattern id="stone" width="6" height="6" patternUnits="userSpaceOnUse">
+        <rect width="6" height="6" class="stone-bg" />
+        <circle cx="1.5" cy="1.5" r="1" class="stone-dot" />
+        <circle cx="4.5" cy="4" r="0.9" class="stone-dot" />
+      </pattern>
+    </defs>
+  )}
+
+  <rect class="field" x="0" y="0" width="400" height="660" />
+
+  <g class="part" data-part="easement" data-phase="existing">
+    <path class="easement" d="M290 660 L290 380 C290 330 285 300 270 255 L257 184" />
+    {site && <text class="lbl lbl--quiet" transform="translate(340 470) rotate(-90)" text-anchor="middle">50 foot access easement</text>}
+  </g>
+
+  {site && (
+    <g class="part" data-part="house" data-phase="existing">
+      <polygon class="parcel" points="28,92 282,30 298,172 72,232" />
+      <g transform="rotate(-14 145 140)">
+        <rect class="house" x="118" y="124" width="56" height="32" rx="1.5" />
+      </g>
+      <text class="lbl lbl--strong" x="150" y="108" text-anchor="middle">Latimer House</text>
+      <text class="lbl lbl--quiet" x="168" y="190" text-anchor="middle">0.805 acres</text>
+    </g>
+  )}
+
+  <g class="part" data-part="drive" data-phase="later">
+    <path class="drive" d="M290 582 L290 380 C290 330 285 300 270 255 L257 184" />
+    {!site && <text class="lbl lbl--sm" x="298" y="570">Old driveway, gravel later</text>}
+  </g>
+
+  {site && (
+    <g class="part" data-part="passing" data-phase="later">
+      <rect class="passing" x="280" y="428" width="20" height="48" rx="4" />
+      <text class="lbl" x="272" y="458" text-anchor="end">Passing spot</text>
+    </g>
+  )}
+
+  <g class="part" data-part="ditch" data-phase="existing">
+    <path class="ditch" d="M0 621 C40 616 80 624 120 619 S200 615 240 619 S330 623 400 617" />
+    {site
+      ? <text class="lbl" x="14" y="604">Roadside ditch</text>
+      : <text class="lbl lbl--sm" x="216" y="633">Roadside ditch</text>}
+  </g>
+
+  <g class="part" data-part="silt" data-phase="now">
+    <path class="silt" d="M270 580 L270 606" />
+    {!site && <text class="lbl lbl--sm" x="267" y="590" text-anchor="end">Silt fence</text>}
+  </g>
+
+  <g class="part" data-part="ramp" data-phase="now">
+    <rect class="ramp" x="284" y="582" width="12" height="70" />
+    {!site && (
+        <>
+          <text class="lbl lbl--sm lbl--strong" x="300" y="590">Stone ramp, 12 feet wide</text>
+          <text class="lbl lbl--sm" x="300" y="597">about 60 to 75 feet in</text>
+          <path class="dim" d="M299 583 L299 651" />
+        </>
+      )}
+  </g>
+
+  <g class="part" data-part="culvert" data-phase="now">
+    <rect class="pipe" x="274" y="616" width="32" height="5" rx="2.5" />
+    {!site && <text class="lbl lbl--sm lbl--strong" x="320" y="621">Culvert, about 32 feet</text>}
+  </g>
+
+  <g class="part" data-part="riprap" data-phase="now">
+    <g class="riprap">
+      <circle cx="268" cy="615" r="2.6" /><circle cx="266" cy="621" r="2.4" /><circle cx="271" cy="624" r="2.2" /><circle cx="263" cy="617" r="2" />
+      <circle cx="312" cy="615" r="2.6" /><circle cx="314" cy="621" r="2.4" /><circle cx="309" cy="624" r="2.2" /><circle cx="317" cy="617" r="2" />
+    </g>
+    {!site && <text class="lbl lbl--sm" x="320" y="629">Riprap at both ends</text>}
+  </g>
+
+  <rect class="sidewalk" x="0" y="652" width="400" height="8" />
+  <rect class="verge" x="0" y="660" width="400" height="8" />
+  <rect class="road" x="0" y="668" width="400" height="52" />
+  <line class="curb" x1="0" y1="668" x2="400" y2="668" />
+  <line class="centerline" x1="0" y1="696" x2="400" y2="696" />
+  {site
+    ? (
+      <>
+        <text class="lbl lbl--road" x="14" y="700">Wolfpack Way</text>
+      </>
+    )
+    : (
+      <>
+        <text class="lbl lbl--sm" x="216" y="658">Sidewalk</text>
+        <text class="lbl lbl--sm lbl--road" x="216" y="674">Wolfpack Way</text>
+      </>
+    )}
+
+  <g class="part" data-part="protect" data-phase="now">
+    <rect class="ply" x="278" y="651" width="24" height="10" />
+    <rect class="timber" x="278" y="665" width="24" height="4" />
+    {!site && <text class="lbl lbl--sm" x="308" y="658">Plywood on the sidewalk,</text>}
+    {!site && <text class="lbl lbl--sm" x="308" y="665">timbers at the curb</text>}
+  </g>
+
+  <g class="part" data-part="apron" data-phase="later">
+    <polygon class="apron" points="282,652 298,652 306,668 274,668" />
+  </g>
+
+  {site && (
+    <>
+      <g class="north" transform="translate(362 62) rotate(10) scale(1.4)">
+        <path d="M0 -20 L7 8 L0 3 L-7 8 Z" />
+        <text class="lbl lbl--strong lbl--n" x="0" y="24" text-anchor="middle">N</text>
+      </g>
+      <g class="scale" transform="translate(330 262)">
+        <line x1="0" y1="0" x2="50" y2="0" />
+        <line x1="0" y1="-4" x2="0" y2="4" /><line x1="50" y1="-4" x2="50" y2="4" />
+        <text class="lbl lbl--quiet" x="25" y="22" text-anchor="middle">50 feet</text>
+      </g>
+      <rect class="window" x="212" y="560" width="172" height="116" />
+    </>
+  )}
+  {!site && (
+    <g class="scale">
+      <line x1="218" y1="570" x2="238" y2="570" />
+      <line x1="218" y1="568" x2="218" y2="572" /><line x1="238" y1="568" x2="238" y2="572" />
+      <text class="lbl lbl--sm lbl--quiet" x="228" y="577" text-anchor="middle">20 feet</text>
+    </g>
+  )}
+</svg>
+
+<style>
+  .plan { display: block; width: 100%; height: auto; }
+
+  .field { fill: var(--sage-100); }
+  .road { fill: var(--charcoal-500); }
+  .sidewalk { fill: var(--stone-200); }
+  .verge { fill: var(--sage-200); }
+  .curb { stroke: var(--charcoal-800); stroke-width: 1.5; }
+  .plan--entrance .curb { stroke-width: 0.8; }
+  .centerline { stroke: var(--hewn-300); stroke-width: 1; stroke-dasharray: 8 6; }
+  .easement { fill: none; stroke: var(--sage-300); stroke-width: 50; stroke-opacity: 0.55; }
+  .parcel { fill: var(--parchment-100); stroke: var(--forest-800); stroke-width: 1.5; stroke-dasharray: 6 3; }
+  .house { fill: var(--forest-800); }
+  .drive { fill: none; stroke: var(--stone-400); stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
+  .passing { fill: var(--stone-400); }
+  .ditch { fill: none; stroke: var(--navy-400); stroke-width: 6; stroke-linecap: round; }
+  .silt { stroke: var(--hewn-800); stroke-width: 2; stroke-dasharray: 3 2; }
+  .plan--entrance .silt { stroke-width: 1; }
+  .ramp { fill: url(#stone); stroke: var(--charcoal-700); stroke-width: 0.8; }
+  .plan--entrance .ramp { stroke-width: 0.4; }
+  .stone-bg { fill: var(--stone-300); }
+  .stone-dot { fill: var(--stone-500); }
+  .pipe { fill: var(--charcoal-900); }
+  .riprap circle { fill: var(--stone-500); stroke: var(--charcoal-700); stroke-width: 0.5; }
+  .ply { fill: url(#hatch-ply); stroke: var(--hewn-700); stroke-width: 0.8; }
+  .hatch-line { stroke: var(--hewn-500); stroke-width: 1.2; }
+  .timber { fill: var(--hewn-700); }
+  .apron { fill: var(--parchment-50); stroke: var(--charcoal-700); stroke-width: 1; stroke-dasharray: 3 2; }
+  .plan--entrance .apron { stroke-width: 0.5; }
+  .north path { fill: var(--forest-900); }
+  .scale line { stroke: var(--charcoal-800); stroke-width: 1.2; }
+  .plan--entrance .scale line { stroke-width: 0.6; }
+  .dim { stroke: var(--charcoal-700); stroke-width: 0.4; fill: none; marker-start: none; }
+  /* Shows where the close-up sits on the overview. */
+  .window { fill: none; stroke: var(--hewn-600); stroke-width: 1.5; stroke-dasharray: 5 3; }
+
+  .lbl {
+    font-family: var(--font-body);
+    font-size: 9.5px;
+    fill: var(--charcoal-800);
+    paint-order: stroke;
+    stroke: var(--sage-100);
+    stroke-width: 3px;
+    stroke-linejoin: round;
+  }
+  .plan--site .lbl { font-size: 17px; stroke-width: 4px; }
+  .plan--site .lbl--n { font-size: 11px; stroke-width: 3px; }
+  .lbl--sm { font-size: 4.6px; stroke-width: 1.4px; }
+  .lbl--strong { font-weight: 600; fill: var(--forest-900); }
+  .lbl--quiet { fill: var(--charcoal-600); }
+  .lbl--road { fill: var(--parchment-50); stroke: var(--charcoal-500); font-weight: 600; }
+  .lbl--road.lbl--quiet { font-weight: 400; font-size: 8.5px; fill: var(--parchment-200); }
+</style>

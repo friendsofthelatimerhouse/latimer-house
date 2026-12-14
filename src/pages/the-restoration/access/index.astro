@@ -1,0 +1,673 @@
+---
+/**
+ * The Access Drive. How trucks, and later visitors, get from Wolfpack Way
+ * to the house: a site map you can click, the order things happen in, the
+ * plan checked against the County's rules, and the cost against the
+ * budget.
+ *
+ * ALL CONTENT IS IN src/data/access.ts. Edit statuses and figures there.
+ *
+ * UNLINKED AND NOINDEX, like Visit. Nothing on the site points here yet.
+ * Before linking it from The Restoration, decide whether the cost section
+ * stays public (showCosts in the data file).
+ *
+ * The map is src/components/AccessPlan.astro, drawn twice: the whole site
+ * and the entrance close up.
+ */
+import Base from "../../../layouts/Base.astro";
+import PageHero from "../../../components/PageHero.astro";
+import GiveBand from "../../../components/GiveBand.astro";
+import AccessPlan from "../../../components/AccessPlan.astro";
+import {
+  updated, showCosts, parts, steps, rules,
+  phases, budget, parkingLine, engineering, asDrawn,
+} from "../../../data/access";
+
+const usd = (n: number) =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
+
+const stepLabel = { done: "Done", underway: "Under way", next: "Next", later: "Later" } as const;
+const ruleLabel = { meets: "Meets it", planned: "Planned", confirm: "To confirm", ask: "Ask the County" } as const;
+const ruleOrder = ["ask", "confirm", "planned", "meets"] as const;
+const ruleCounts = ruleOrder.map((s) => ({ s, n: rules.filter((r) => r.status === s).length }));
+const sortedRules = [...rules].sort((a, b) => ruleOrder.indexOf(a.status) - ruleOrder.indexOf(b.status));
+
+const phaseLabel = { now: "Now", later: "At completion", existing: "There already" } as const;
+
+/* Cost scale: every bar is drawn against the same 0 to SCALE axis. */
+const constructionLow = phases.reduce((t, p) => t + p.low, 0);
+const constructionHigh = phases.reduce((t, p) => t + p.high, 0);
+const constructionMid = Math.round((constructionLow + constructionHigh) / 2 / 100) * 100;
+const budgetTotal = budget.reduce((t, b) => t + b.amount, 0);
+const SCALE = asDrawn.high;
+const pct = (n: number) => `${((n / SCALE) * 100).toFixed(2)}%`;
+const bars = [
+  ...phases.map((p) => ({ label: p.label, low: p.low, high: p.high, kind: "phase" })),
+  { label: "Construction together", low: constructionLow, high: constructionHigh, kind: "total" },
+  { label: asDrawn.label, low: asDrawn.low, high: asDrawn.high, kind: "compare" },
+];
+const ticks = [0, 10000, 20000, 30000, 40000, 50000, 60000];
+
+const stats = [
+  { figure: "About 475 feet", label: "From the road to the house" },
+  { figure: "Two phases", label: "The entrance now, the finish at the end" },
+  { figure: "300 Wolfpack Way", label: "Gallatin, Tennessee" },
+] as const;
+---
+
+<Base
+  title="The Access Drive"
+  description="How trucks, and later visitors, will get from Wolfpack Way to the Latimer House: the plan, the order of the work, the County's rules and the cost."
+  noindex
+>
+  <PageHero
+    crumbs={[{ label: "The Restoration", href: "/the-restoration/" }, { label: "The Access Drive" }]}
+    headline="The way in."
+    lead="Before the restoration can start in earnest, a loaded dump truck has to get off Wolfpack Way, across a roadside ditch and onto the property without breaking anything. This is the plan for that, step by step, kept current as it moves."
+    image="/img/house-hero"
+    imageAlt="The Latimer House in its field."
+    stats={stats}
+    scrim={[0.95, 0.86, 0.8]}
+  />
+
+  <!-- 01 ------------------------------------------------------------- -->
+  <section class="band band--map torn-top" id="map">
+    <div class="container">
+      <p class="eyebrow" data-aos="fade-up">01 &middot; The Site</p>
+      <h2 class="sec__headline" data-aos="fade-up" data-aos-delay="100">What gets built, and when.</h2>
+      <p class="sec__lead" data-aos="fade-up" data-aos-delay="200">
+        We build only the entrance now, because months of trucks would tear up
+        anything finer. The permanent connection to the road waits for the
+        end. Choose a phase, then anything on the map or in the key.
+      </p>
+
+      <div class="site" data-show="all">
+        <div class="site__toolbar" role="radiogroup" aria-label="Show on the map">
+          <button type="button" class="chip" role="radio" aria-checked="true" data-show-btn="all">Everything</button>
+          <button type="button" class="chip" role="radio" aria-checked="false" data-show-btn="now">Now</button>
+          <button type="button" class="chip" role="radio" aria-checked="false" data-show-btn="later">At completion</button>
+        </div>
+
+        <div class="site__grid">
+          <figure class="site__figure">
+            <div class="views">
+              <div class="view view--site">
+                <p class="view__label">The whole site</p>
+                <AccessPlan view="site" />
+              </div>
+              <div class="view view--entrance">
+                <p class="view__label">The entrance, up close</p>
+                <AccessPlan view="entrance" />
+              </div>
+            </div>
+            <figcaption class="site__caption">
+              Drawn from Cornerstone Development Services' plan set 26.246CDS.
+              A schematic, not a construction drawing. Updated {updated}.
+            </figcaption>
+          </figure>
+
+          <div class="site__side">
+            <div class="detail" aria-live="polite">
+              <p class="detail__when" data-detail-when>Start here</p>
+              <h3 class="detail__name" data-detail-name>Choose any part of the plan.</h3>
+              <p class="detail__body" data-detail-body>
+                Tap a piece of the map or a line in the key to see what it is,
+                why it is there and when it gets built.
+              </p>
+            </div>
+
+            <ul class="key" role="list">
+              {parts.map((p) => (
+                <li>
+                  <button type="button" class="key__btn" data-key={p.id} data-phase={p.phase} data-when={p.when} data-body={p.body} aria-pressed="false">
+                    <span class={`key__swatch key__swatch--${p.id}`} aria-hidden="true"></span>
+                    <span class="key__name">{p.name}</span>
+                    <span class={`key__phase key__phase--${p.phase}`}>{phaseLabel[p.phase]}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 ------------------------------------------------------------- -->
+  <section class="band band--steps" id="sequence">
+    <div class="container">
+      <p class="eyebrow" data-aos="fade-up">02 &middot; The Sequence</p>
+      <h2 class="sec__headline" data-aos="fade-up" data-aos-delay="100">In the order it has to happen.</h2>
+      <p class="sec__lead" data-aos="fade-up" data-aos-delay="200">
+        Each step waits on the one before it. The permit waits on the drawing,
+        the digging waits on the permit, and the finished connection waits on
+        the house.
+      </p>
+
+      <ol class="steps" role="list">
+        {steps.map((s, i) => (
+          <li class={`step step--${s.status}`}>
+            <span class="step__n" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+            <div class="step__body">
+              <p class="step__meta">
+                <span class={`pill pill--${s.status}`}>{stepLabel[s.status]}</span>
+                <span class="step__when">{s.when}</span>
+              </p>
+              <h3 class="step__title">{s.title}</h3>
+              <p class="step__note">{s.note}</p>
+              {s.parts && s.parts.length > 0 && (
+                <button type="button" class="step__show" data-show-parts={s.parts.join(",")} data-step-title={s.title}>
+                  Show on the map
+                </button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  <!-- 03 ------------------------------------------------------------- -->
+  <section class="band band--rules" id="rules">
+    <div class="container">
+      <p class="eyebrow" data-aos="fade-up">03 &middot; The Rules</p>
+      <h2 class="sec__headline" data-aos="fade-up" data-aos-delay="100">Checked against the County's rules.</h2>
+      <p class="sec__lead" data-aos="fade-up" data-aos-delay="200">
+        We read the plan against Sumner County's driveway connection permit,
+        the engineer's own plan notes and the deed. Where the plan and a rule
+        disagree, we ask the County before anything is built.
+      </p>
+
+      <ul class="tally" role="list">
+        {ruleCounts.map((c) => (
+          <li class={`tally__item tally__item--${c.s}`}>
+            <span class="tally__n">{c.n}</span>
+            <span class="tally__label">{ruleLabel[c.s]}</span>
+          </li>
+        ))}
+      </ul>
+
+      <ul class="rules" role="list">
+        {sortedRules.map((r) => (
+          <li class={`rule rule--${r.status}`}>
+            <span class={`badge badge--${r.status}`}>{ruleLabel[r.status]}</span>
+            <div class="rule__text">
+              <p class="rule__rule">{r.rule}</p>
+              <p class="rule__plan"><span class="rule__tag">Our plan:</span> {r.plan}</p>
+              <p class="rule__source">{r.source}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  {showCosts && (
+    <section class="band band--cost" id="cost">
+      <div class="container">
+        <p class="eyebrow" data-aos="fade-up">04 &middot; The Cost</p>
+        <h2 class="sec__headline" data-aos="fade-up" data-aos-delay="100">Inside the budget, as planned.</h2>
+        <p class="sec__lead" data-aos="fade-up" data-aos-delay="200">
+          The Friends pay for the access drive. These are planning figures for
+          budgeting and for judging bids, not a contractor's price. Pipe and
+          stone are bought tax free and contractors bid labor and equipment only.
+        </p>
+
+        <div class="cost">
+          <div class="cost__chart" role="img" aria-label={`Construction is estimated at ${usd(constructionLow)} to ${usd(constructionHigh)}, about ${usd(constructionMid)} at the middle, against ${usd(budgetTotal)} budgeted. The full length design as drawn comes to ${usd(asDrawn.low)} to ${usd(asDrawn.high)}.`}>
+            <div class="axis" aria-hidden="true">
+              {ticks.map((t) => (
+                <span class="axis__tick" style={`left:${pct(t)}`}>{t === 0 ? "$0" : `$${t / 1000}K`}</span>
+              ))}
+            </div>
+            <div class="bars" aria-hidden="true">
+              <span class="budget-line" style={`left:${pct(budgetTotal)}`}>
+                <span class="budget-line__label">Budget {usd(budgetTotal)}</span>
+              </span>
+              {bars.map((b) => (
+                <div class={`bar bar--${b.kind}`}>
+                  <span class="bar__label">{b.label}</span>
+                  <span class="bar__track">
+                    <span class="bar__range" style={`left:${pct(b.low)};width:${pct(b.high - b.low)}`}></span>
+                  </span>
+                  <span class="bar__value">{usd(b.low)} to {usd(b.high)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div class="cost__cols">
+            <div>
+              <h3 class="cost__h">The two phases</h3>
+              <dl class="ledger">
+                {phases.map((p) => (
+                  <div class="ledger__row">
+                    <dt>{p.label}<span class="ledger__what">{p.what}</span></dt>
+                    <dd>{usd(p.low)} to {usd(p.high)}</dd>
+                  </div>
+                ))}
+                <div class="ledger__row ledger__row--total">
+                  <dt>Construction together<span class="ledger__what">About {usd(constructionMid)} at the middle of the range.</span></dt>
+                  <dd>{usd(constructionLow)} to {usd(constructionHigh)}</dd>
+                </div>
+              </dl>
+            </div>
+            <div>
+              <h3 class="cost__h">The budget it comes from</h3>
+              <dl class="ledger">
+                {budget.map((b) => (
+                  <div class="ledger__row">
+                    <dt>{b.line}</dt>
+                    <dd>{usd(b.amount)}</dd>
+                  </div>
+                ))}
+                <div class="ledger__row ledger__row--total">
+                  <dt>Access drive lines</dt>
+                  <dd>{usd(budgetTotal)}</dd>
+                </div>
+                <div class="ledger__row ledger__row--aside">
+                  <dt>{parkingLine.line}<span class="ledger__what">Untouched by this plan.</span></dt>
+                  <dd>{usd(parkingLine.amount)}</dd>
+                </div>
+                <div class="ledger__row ledger__row--aside">
+                  <dt>{engineering.label}<span class="ledger__what">{engineering.note}</span></dt>
+                  <dd>{usd(engineering.amount)}</dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+          <p class="cost__note">{asDrawn.note} Building only the entrance now, and finishing at the end, is how the plan fits the budget.</p>
+        </div>
+      </div>
+    </section>
+  )}
+
+  <GiveBand />
+</Base>
+
+<script>
+  const site = document.querySelector<HTMLElement>(".site");
+  if (site) {
+    const svgParts = Array.from(site.querySelectorAll<SVGGElement>(".part"));
+    const keyBtns = Array.from(site.querySelectorAll<HTMLButtonElement>("[data-key]"));
+    const showBtns = Array.from(site.querySelectorAll<HTMLButtonElement>("[data-show-btn]"));
+    const elWhen = site.querySelector<HTMLElement>("[data-detail-when]")!;
+    const elName = site.querySelector<HTMLElement>("[data-detail-name]")!;
+    const elBody = site.querySelector<HTMLElement>("[data-detail-body]")!;
+
+    // The key buttons carry the copy, so the words live in the data file only.
+    const info = new Map<string, { name: string; when: string; body: string }>();
+    keyBtns.forEach((b) => {
+      const id = b.dataset.key!;
+      info.set(id, {
+        name: b.querySelector(".key__name")?.textContent ?? "",
+        when: b.dataset.when ?? "",
+        body: b.dataset.body ?? "",
+      });
+    });
+
+    function select(ids: string[], heading?: string) {
+      const set = new Set(ids);
+      site!.classList.toggle("has-selection", set.size > 0);
+      svgParts.forEach((p) => p.classList.toggle("is-active", set.has(p.dataset.part!)));
+      keyBtns.forEach((b) => b.setAttribute("aria-pressed", String(set.has(b.dataset.key!))));
+      if (ids.length === 1 && !heading) {
+        const d = info.get(ids[0]);
+        if (!d) return;
+        elWhen.textContent = d.when;
+        elName.textContent = d.name;
+        elBody.textContent = d.body;
+      } else if (ids.length) {
+        elWhen.textContent = "One step";
+        elName.textContent = heading ?? "";
+        elBody.textContent = ids.map((id) => info.get(id)?.name).filter(Boolean).join(" · ");
+      }
+    }
+
+    // On a phone the detail panel sits below the drawing, so bring it into
+    // view after a tap on the map. On a wide screen it is already beside it.
+    const detail = site.querySelector<HTMLElement>(".detail")!;
+    function reveal() {
+      const r = detail.getBoundingClientRect();
+      if (r.top > window.innerHeight * 0.75 || r.bottom < 0) {
+        detail.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }
+
+    svgParts.forEach((p) => p.addEventListener("click", () => { select([p.dataset.part!]); reveal(); }));
+    keyBtns.forEach((b) => b.addEventListener("click", () => select([b.dataset.key!])));
+
+    showBtns.forEach((b) =>
+      b.addEventListener("click", () => {
+        site!.dataset.show = b.dataset.showBtn!;
+        showBtns.forEach((o) => o.setAttribute("aria-checked", String(o === b)));
+      }),
+    );
+
+    document.querySelectorAll<HTMLButtonElement>("[data-show-parts]").forEach((b) =>
+      b.addEventListener("click", () => {
+        site!.dataset.show = "all";
+        showBtns.forEach((o) => o.setAttribute("aria-checked", String(o.dataset.showBtn === "all")));
+        select(b.dataset.showParts!.split(","), b.dataset.stepTitle);
+        document.getElementById("map")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }),
+    );
+  }
+</script>
+
+<style>
+  /* ---------- BANDS ---------- */
+  .band { padding-block: clamp(3.5rem, 2.25rem + 5vw, 6rem); }
+  .band--map { background: var(--parchment-200); }
+  .band--steps { background: var(--parchment-50); }
+  .band--rules { background: var(--parchment-200); }
+  .band--cost { background: var(--parchment-50); }
+
+  .sec__headline {
+    margin-block-start: 1rem;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(2.25rem, 1.5rem + 3.2vw, 2.75rem);
+    line-height: 1.18;
+    letter-spacing: -0.023em;
+    color: var(--forest-900);
+  }
+  .sec__lead {
+    margin-block-start: 1.125rem;
+    max-width: 43.75rem;
+    font-size: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+    line-height: 1.56;
+    color: var(--charcoal-700);
+  }
+
+  /* ---------- 01 THE SITE ---------- */
+  .site { margin-block-start: clamp(2rem, 1.5rem + 1.5vw, 3rem); }
+  .site__toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .chip {
+    font: 500 0.9375rem/1 var(--font-body);
+    padding: 0.7rem 1.1rem;
+    border-radius: 999px;
+    border: 1px solid var(--forest-700);
+    background: transparent;
+    color: var(--forest-800);
+    cursor: pointer;
+  }
+  .chip[aria-checked="true"] { background: var(--forest-800); color: var(--parchment-50); }
+  .chip:focus-visible, .key__btn:focus-visible, .step__show:focus-visible {
+    outline: 2px solid var(--hewn-600);
+    outline-offset: 3px;
+  }
+
+  .site__grid {
+    display: grid;
+    gap: clamp(1.5rem, 1rem + 2vw, 3rem);
+    margin-block-start: 1.25rem;
+  }
+  @media (min-width: 56rem) {
+    .site__grid { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; }
+    .site__side { position: sticky; top: calc(var(--header-h, 5rem) + 1rem); }
+  }
+
+  .site__figure {
+    margin: 0;
+    background: var(--parchment-50);
+    border-radius: 6px;
+    padding: 0.75rem;
+  }
+  .site__caption {
+    margin-block-start: 0.6rem;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--charcoal-600);
+  }
+
+  .views { display: grid; gap: 1rem; }
+  @media (min-width: 34rem) {
+    .views { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); align-items: start; }
+  }
+  .view__label {
+    margin-block-end: 0.4rem;
+    font: 600 0.75rem/1.2 var(--font-body);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--charcoal-600);
+  }
+  .view :global(svg) { border-radius: 3px; }
+  .view--entrance :global(svg) { outline: 2px dashed var(--hewn-600); outline-offset: -1px; }
+
+  /* Parts are clickable, and dim with the phase filter. They live in the
+     AccessPlan component, so these reach in with :global. */
+  .site :global(.part) { cursor: pointer; transition: opacity 260ms cubic-bezier(0.25, 0.46, 0.45, 0.94); }
+  .site[data-show="now"] :global(.part[data-phase="later"]),
+  .site[data-show="later"] :global(.part[data-phase="now"]) { opacity: 0.12; }
+  .site.has-selection :global(.part:not(.is-active)) { opacity: 0.35; }
+  .site[data-show="now"].has-selection :global(.part[data-phase="later"]:not(.is-active)),
+  .site[data-show="later"].has-selection :global(.part[data-phase="now"]:not(.is-active)) { opacity: 0.12; }
+  .site :global(.part.is-active) { opacity: 1; filter: drop-shadow(0 0 2px var(--hewn-500)) drop-shadow(0 0 1px var(--hewn-700)); }
+
+  .detail {
+    background: var(--forest-950);
+    color: var(--text-on-dark-body);
+    border-radius: 6px;
+    padding: clamp(1.25rem, 1rem + 1vw, 1.75rem);
+    min-height: 12rem;
+  }
+  .detail__when {
+    font: 500 var(--type-overline-size)/var(--type-overline-line) var(--font-body);
+    letter-spacing: var(--type-overline-track);
+    text-transform: uppercase;
+    color: var(--hewn-300);
+  }
+  .detail__name {
+    margin-block-start: 0.5rem;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(1.375rem, 1.2rem + 0.7vw, 1.75rem);
+    line-height: 1.2;
+    color: var(--text-on-dark);
+  }
+  .detail__body {
+    margin-block-start: 0.75rem;
+    font-size: 1rem;
+    line-height: 1.55;
+    color: var(--text-on-dark-body);
+  }
+
+  .key { margin: 1rem 0 0; padding: 0; list-style: none; display: grid; gap: 0.25rem; }
+  .key__btn {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.75rem;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    text-align: left;
+    font: 400 0.9375rem/1.35 var(--font-body);
+    color: var(--charcoal-800);
+    cursor: pointer;
+  }
+  .key__btn:hover { background: var(--parchment-100); }
+  .key__btn[aria-pressed="true"] { background: var(--parchment-50); box-shadow: inset 3px 0 0 var(--hewn-600); }
+  .site[data-show="now"] .key__btn[data-phase="later"],
+  .site[data-show="later"] .key__btn[data-phase="now"] { opacity: 0.45; }
+
+  .key__swatch { width: 1.5rem; height: 1rem; border-radius: 2px; background: var(--stone-300); }
+  .key__swatch--easement { background: var(--sage-300); }
+  .key__swatch--ditch { background: var(--navy-400); height: 0.35rem; }
+  .key__swatch--protect { background: repeating-linear-gradient(45deg, var(--hewn-500) 0 2px, transparent 2px 5px); border: 1px solid var(--hewn-700); }
+  .key__swatch--culvert { background: var(--charcoal-900); height: 0.4rem; border-radius: 99px; }
+  .key__swatch--riprap { background: radial-gradient(circle at 30% 50%, var(--stone-500) 0 3px, transparent 3.5px), radial-gradient(circle at 70% 50%, var(--stone-500) 0 3px, transparent 3.5px); }
+  .key__swatch--ramp { background: radial-gradient(var(--stone-500) 1px, var(--stone-300) 1.5px) 0 0 / 5px 5px; border: 1px solid var(--charcoal-700); }
+  .key__swatch--silt { background: repeating-linear-gradient(90deg, var(--hewn-800) 0 4px, transparent 4px 7px); height: 0.2rem; }
+  .key__swatch--apron { background: var(--parchment-50); border: 1px dashed var(--charcoal-700); }
+  .key__swatch--drive { background: var(--stone-400); height: 0.55rem; border-radius: 99px; }
+  .key__swatch--passing { background: var(--stone-400); }
+  .key__swatch--house { background: var(--forest-800); }
+
+  .key__phase {
+    font: 500 0.75rem/1 var(--font-body);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--charcoal-600);
+  }
+  .key__phase--now { color: var(--hewn-700); }
+  .key__phase--later { color: var(--navy-600); }
+
+  /* ---------- 02 THE SEQUENCE ---------- */
+  .steps {
+    margin: clamp(2rem, 1.5rem + 1.5vw, 3rem) 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 0;
+    max-width: 52rem;
+  }
+  .step {
+    display: grid;
+    grid-template-columns: 3.25rem minmax(0, 1fr);
+    gap: 1rem;
+    position: relative;
+    padding-block-end: 1.75rem;
+  }
+  /* The thread that joins the steps. */
+  .step::before {
+    content: "";
+    position: absolute;
+    left: 1.6rem;
+    top: 3rem;
+    bottom: 0.25rem;
+    width: 2px;
+    background: var(--parchment-300);
+  }
+  .step:last-child::before { display: none; }
+  .step__n {
+    display: grid;
+    place-items: center;
+    width: 3.25rem;
+    height: 3.25rem;
+    border-radius: 50%;
+    font: 700 1.0625rem/1 var(--font-display);
+    border: 2px solid var(--parchment-400);
+    color: var(--charcoal-600);
+    background: var(--parchment-50);
+  }
+  .step--done .step__n { background: var(--forest-800); border-color: var(--forest-800); color: var(--parchment-50); }
+  .step--underway .step__n { border-color: var(--hewn-600); color: var(--hewn-800); background: var(--hewn-50); }
+  .step--next .step__n { border-color: var(--forest-700); color: var(--forest-800); }
+  .step__body { padding-block-start: 0.35rem; }
+  .step__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+  .step__when { font-size: 0.875rem; color: var(--charcoal-600); }
+  .step__title {
+    margin-block-start: 0.45rem;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
+    line-height: 1.25;
+    color: var(--forest-900);
+  }
+  .step__note { margin-block-start: 0.4rem; font-size: 1rem; line-height: 1.55; color: var(--charcoal-700); max-width: 40rem; }
+  .step__show {
+    margin-block-start: 0.6rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: 500 0.9375rem/1.4 var(--font-body);
+    color: var(--forest-800);
+    text-decoration: underline;
+    text-decoration-color: var(--hewn-400);
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+  .step__show:hover { color: var(--hewn-700); }
+
+  .pill, .badge {
+    display: inline-block;
+    font: 600 0.75rem/1 var(--font-body);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 0.4rem 0.6rem;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .pill--done { background: var(--forest-800); color: var(--parchment-50); }
+  .pill--underway { background: var(--hewn-200); color: var(--hewn-900); }
+  .pill--next { background: var(--forest-100); color: var(--forest-900); }
+  .pill--later { background: var(--parchment-300); color: var(--charcoal-700); }
+
+  /* ---------- 03 THE RULES ---------- */
+  .tally { margin: clamp(2rem, 1.5rem + 1.5vw, 2.5rem) 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; }
+  .tally__item { display: flex; align-items: baseline; gap: 0.5rem; }
+  .tally__n { font: 700 2rem/1 var(--font-display); color: var(--forest-900); }
+  .tally__item--ask .tally__n { color: var(--hewn-700); }
+  .tally__label { font-size: 0.9375rem; color: var(--charcoal-700); }
+
+  .rules { margin: 1.5rem 0 0; padding: 0; list-style: none; display: grid; gap: 0.75rem; }
+  @media (min-width: 56rem) { .rules { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .rule {
+    display: grid;
+    gap: 0.6rem;
+    align-content: start;
+    background: var(--parchment-50);
+    border-radius: 6px;
+    padding: 1.1rem 1.25rem;
+    border-inline-start: 4px solid var(--parchment-400);
+  }
+  .rule--ask { border-inline-start-color: var(--hewn-600); }
+  .rule--confirm { border-inline-start-color: var(--navy-400); }
+  .rule--planned { border-inline-start-color: var(--sage-500); }
+  .rule--meets { border-inline-start-color: var(--forest-700); }
+  .rule .badge { justify-self: start; }
+  .badge--ask { background: var(--hewn-200); color: var(--hewn-900); }
+  .badge--confirm { background: var(--navy-100); color: var(--navy-900); }
+  .badge--planned { background: var(--sage-100); color: var(--sage-900); }
+  .badge--meets { background: var(--forest-100); color: var(--forest-900); }
+  .rule__rule { font-weight: 600; font-size: 1rem; line-height: 1.45; color: var(--forest-900); }
+  .rule__plan { margin-block-start: 0.35rem; font-size: 0.9375rem; line-height: 1.5; color: var(--charcoal-700); }
+  .rule__tag { font-weight: 600; color: var(--charcoal-800); }
+  .rule__source { margin-block-start: 0.45rem; font-size: 0.8125rem; color: var(--charcoal-600); }
+
+  /* ---------- 04 THE COST ---------- */
+  .cost { margin-block-start: clamp(2rem, 1.5rem + 1.5vw, 3rem); }
+  .cost__chart { --label-w: clamp(8rem, 6rem + 8vw, 13rem); --value-w: 11.5rem; }
+  .axis, .bars { margin-inline-start: var(--label-w); margin-inline-end: var(--value-w); position: relative; }
+  .axis { height: 1.25rem; border-bottom: 1px solid var(--parchment-400); }
+  .axis__tick { position: absolute; bottom: 0.3rem; transform: translateX(-50%); font-size: 0.75rem; color: var(--charcoal-600); }
+  .bars { display: grid; gap: 0.9rem; padding-block: 1.25rem 2rem; }
+  .bar { display: grid; grid-template-columns: var(--label-w) minmax(0, 1fr) var(--value-w); margin-inline: calc(var(--label-w) * -1) calc(var(--value-w) * -1); align-items: center; }
+  .bar__label { padding-inline-end: 1rem; font-size: 0.9375rem; line-height: 1.3; color: var(--charcoal-800); }
+  .bar--total .bar__label { font-weight: 600; color: var(--forest-900); }
+  .bar__track { position: relative; height: 1.1rem; background: repeating-linear-gradient(90deg, var(--parchment-200) 0 1px, transparent 1px calc(100% / 6)); }
+  .bar__range { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--forest-500); }
+  .bar--total .bar__range { background: var(--forest-800); }
+  .bar--compare .bar__range { background: var(--stone-400); }
+  .bar__value { padding-inline-start: 1rem; font-size: 0.875rem; color: var(--charcoal-700); font-variant-numeric: tabular-nums; }
+  .budget-line { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--hewn-600); z-index: 1; }
+  .budget-line__label { position: absolute; bottom: -1.5rem; left: 0.35rem; white-space: nowrap; font: 600 0.75rem/1 var(--font-body); color: var(--hewn-800); }
+
+  @media (max-width: 40rem) {
+    .cost__chart { --label-w: 0rem; --value-w: 0rem; }
+    .bar { grid-template-columns: minmax(0, 1fr); margin-inline: 0; gap: 0.3rem; }
+    .bar__label, .bar__value { padding: 0; }
+    .bar__value { order: 3; }
+  }
+
+  .cost__cols { display: grid; gap: 2rem; margin-block-start: 2.5rem; }
+  @media (min-width: 56rem) { .cost__cols { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3.5rem; } }
+  .cost__h { font-family: var(--font-display); font-weight: 700; font-size: 1.375rem; color: var(--forest-900); }
+  .ledger { margin: 0.75rem 0 0; }
+  .ledger__row { display: flex; justify-content: space-between; gap: 1.5rem; padding-block: 0.75rem; border-bottom: 1px solid var(--parchment-300); }
+  .ledger__row dt { font-size: 1rem; line-height: 1.4; color: var(--charcoal-800); }
+  .ledger__row dd { margin: 0; font-size: 1rem; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--charcoal-800); }
+  .ledger__row--total dt, .ledger__row--total dd { font-weight: 700; color: var(--forest-900); }
+  .ledger__row--aside dt, .ledger__row--aside dd { color: var(--charcoal-600); }
+  .ledger__what { display: block; margin-block-start: 0.2rem; font-size: 0.875rem; line-height: 1.45; color: var(--charcoal-600); font-weight: 400; }
+  .cost__note { margin-block-start: 1.75rem; max-width: 46rem; font-size: 0.9375rem; line-height: 1.55; color: var(--charcoal-700); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .site :global(.part) { transition: none; }
+  }
+</style>

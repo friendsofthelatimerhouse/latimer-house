@@ -13,7 +13,7 @@ import { readdirSync, readFileSync } from "node:fs";
  * noindex page appears and is not added here, it lands in the sitemap and the
  * site asks Google to index a page it has just told Google not to index.
  */
-const NOINDEX = ["/visit/", "/thank-you/", "/thank-you/gift/", "/thank-you/details/", "/check-your-inbox/", "/give/cancelled/", "/thank-you/membership/"];
+const NOINDEX = ["/visit/", "/the-restoration/access/", "/thank-you/", "/thank-you/gift/", "/thank-you/details/", "/check-your-inbox/", "/give/cancelled/", "/thank-you/membership/"];
 
 /**
  * External links in markdown open in a new tab, the same way the footer's
