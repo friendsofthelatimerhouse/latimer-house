@@ -63,7 +63,8 @@ const descId = `plan-${view}-desc`;
   <g class="part" data-part="drive" data-phase="later">
     <path class="drive-ghost" d="M290 582 L290 380 C290 330 285 300 270 255 L257 184" />
     <path class="drive" pathLength="1" d="M290 582 L290 380 C290 330 285 300 270 255 L257 184" />
-    {!site && <text class="lbl lbl--sm" x="298" y="570">Old driveway, gravel later</text>}
+    {!site && <text class="lbl lbl--sm lbl--d" x="298" y="570">Old driveway, gravel later</text>}
+    {!site && <text class="lbl lbl--sm lbl--m" x="298" y="570">Old driveway</text>}
   </g>
 
   {site && (
@@ -77,7 +78,7 @@ const descId = `plan-${view}-desc`;
     <path class="ditch" d="M0 621 C40 616 80 624 120 619 S200 615 240 619 S330 623 400 617" />
     {site
       ? <text class="lbl" x="14" y="604">Roadside ditch</text>
-      : <text class="lbl lbl--sm" x="216" y="633">Roadside ditch</text>}
+      : <><text class="lbl lbl--sm lbl--d" x="216" y="633">Roadside ditch</text><text class="lbl lbl--sm lbl--m" x="216" y="636">Ditch</text></>}
   </g>
 
   <g class="part" data-part="silt" data-phase="now">
@@ -89,8 +90,9 @@ const descId = `plan-${view}-desc`;
     <rect class="ramp" x="284" y="582" width="12" height="70" />
     {!site && (
         <>
-          <text class="lbl lbl--sm lbl--strong" x="300" y="590">Stone ramp, 12 feet wide</text>
-          <text class="lbl lbl--sm" x="300" y="597">about 60 to 75 feet in</text>
+          <text class="lbl lbl--sm lbl--strong lbl--d" x="300" y="590">Stone ramp, 12 feet wide</text>
+          <text class="lbl lbl--sm lbl--d" x="300" y="597">about 60 to 75 feet in</text>
+          <text class="lbl lbl--sm lbl--strong lbl--m" x="300" y="594">Stone ramp</text>
           <path class="dim" d="M299 583 L299 651" />
         </>
       )}
@@ -98,7 +100,8 @@ const descId = `plan-${view}-desc`;
 
   <g class="part" data-part="culvert" data-phase="now">
     <rect class="pipe" x="274" y="616" width="32" height="5" rx="2.5" />
-    {!site && <text class="lbl lbl--sm lbl--strong" x="320" y="621">Culvert, about 32 feet</text>}
+    {!site && <text class="lbl lbl--sm lbl--strong lbl--d" x="320" y="621">Culvert, about 32 feet</text>}
+    {!site && <text class="lbl lbl--sm lbl--strong lbl--m" x="320" y="620">Culvert</text>}
   </g>
 
   <g class="part" data-part="riprap" data-phase="now">
@@ -106,7 +109,8 @@ const descId = `plan-${view}-desc`;
       <circle cx="268" cy="615" r="2.6" /><circle cx="266" cy="621" r="2.4" /><circle cx="271" cy="624" r="2.2" /><circle cx="263" cy="617" r="2" />
       <circle cx="312" cy="615" r="2.6" /><circle cx="314" cy="621" r="2.4" /><circle cx="309" cy="624" r="2.2" /><circle cx="317" cy="617" r="2" />
     </g>
-    {!site && <text class="lbl lbl--sm" x="320" y="629">Riprap at both ends</text>}
+    {!site && <text class="lbl lbl--sm lbl--d" x="320" y="629">Riprap at both ends</text>}
+    {!site && <text class="lbl lbl--sm lbl--m" x="320" y="630">Riprap</text>}
   </g>
 
   <rect class="sidewalk" x="0" y="652" width="400" height="8" />
@@ -130,8 +134,9 @@ const descId = `plan-${view}-desc`;
   <g class="part" data-part="protect" data-phase="now">
     <rect class="ply" x="278" y="651" width="24" height="10" />
     <rect class="timber" x="278" y="665" width="24" height="4" />
-    {!site && <text class="lbl lbl--sm" x="308" y="658">Plywood on the sidewalk,</text>}
-    {!site && <text class="lbl lbl--sm" x="308" y="665">timbers at the curb</text>}
+    {!site && <text class="lbl lbl--sm lbl--d" x="308" y="658">Plywood on the sidewalk,</text>}
+    {!site && <text class="lbl lbl--sm lbl--d" x="308" y="665">timbers at the curb</text>}
+    {!site && <text class="lbl lbl--sm lbl--m" x="308" y="662">Curb protection</text>}
   </g>
 
   <g class="part" data-part="apron" data-phase="later">
@@ -211,10 +216,17 @@ const descId = `plan-${view}-desc`;
   .plan--site .lbl { font-size: 17px; stroke-width: 4px; }
   .plan--site .lbl--n { font-size: 11px; stroke-width: 3px; }
   .lbl--sm { font-size: 4.6px; stroke-width: 1.4px; }
-  /* The close up is drawn several times larger on a wide screen, so its
-     labels come down to keep them near 16px. */
+  /* Two label sets on the close up: full wording on a wide screen, where
+     the drawing is several times larger and the type comes down to about
+     16px, and short, larger words on a phone. */
+  .lbl--m { display: none; }
   @media (min-width: 56rem) {
     .lbl--sm { font-size: 3.4px; stroke-width: 1px; }
+  }
+  @media (max-width: 55.99rem) {
+    .lbl--d { display: none; }
+    .lbl--m { display: inline; }
+    .lbl--sm { font-size: 6.4px; stroke-width: 1.8px; }
   }
   .lbl--strong { font-weight: 600; fill: var(--forest-900); }
   .lbl--quiet { fill: var(--charcoal-600); }
