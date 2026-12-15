@@ -66,7 +66,7 @@ export const parts = [
     phase: "now",
     name: "The culvert",
     when: "Now",
-    body: "A plastic pipe about 32 feet long laid in the ditch, bedded in stone and buried deep enough to carry loaded dump trucks. County guidance is 15 to 18 inches. The engineer has to confirm the size before the County will issue the permit.",
+    body: "A pipe about 32 feet long laid in the ditch, bedded in stone and buried deep enough to carry loaded dump trucks. County guidance is 15 to 18 inches, and the engineer has to confirm the size before the County will issue the permit. The plan shows plastic pipe, but the County's rules name reinforced concrete, so the material is still to be settled.",
   },
   {
     id: "riprap",
