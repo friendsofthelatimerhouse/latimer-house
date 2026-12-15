@@ -544,7 +544,10 @@ const stats = [
     background: var(--parchment-300);
   }
   .step:last-child::before { display: none; }
+  /* Above the thread, so the line runs behind each circle, not over it. */
   .step__n {
+    position: relative;
+    z-index: 1;
     display: grid;
     place-items: center;
     width: 3.25rem;
