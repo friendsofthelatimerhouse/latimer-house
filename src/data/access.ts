@@ -132,7 +132,10 @@ export const steps: {
   status: StepStatus;
   when: string;
   note: string;
+  /** Parts lit up on the map at this step. */
   parts?: PartId[];
+  /** Parts that exist on the ground from this step on. */
+  builds?: PartId[];
 }[] = [
   {
     title: "Record the deed and the access easement",
@@ -140,6 +143,7 @@ export const steps: {
     when: "August 27, 2026",
     note: "The house, its parcel and a 50 foot easement from Wolfpack Way passed to the Friends of the Latimer House.",
     parts: ["easement", "house"],
+    builds: ["easement", "house"],
   },
   {
     title: "Survey the property and its existing conditions",
@@ -166,14 +170,14 @@ export const steps: {
     title: "Have the engineer size the culvert",
     status: "next",
     when: "With the fourth drawing",
-    note: "County guidance is 15 to 18 inches. Earlier calculations called for 24. The County's permit requires an engineer to settle it.",
+    note: "County guidance is 15 to 18 inches. Earlier calculations called for 24. The County's rules require an engineer to settle the size, and name concrete pipe, so the material needs settling too.",
     parts: ["culvert"],
   },
   {
     title: "Apply for the permits",
     status: "next",
     when: "Once the drawing is final",
-    note: "Zoning compliance and a floodplain check with Planning and Engineering, a land disturbance permit if one is required, and the driveway connection permit from the Highway Department.",
+    note: "Zoning compliance and a floodplain check with Planning and Engineering, a land disturbance permit if one is required, the driveway connection permit from the Highway Department, and a right of way permit if the curb protection needs one.",
     parts: ["culvert", "apron"],
   },
   {
@@ -187,8 +191,9 @@ export const steps: {
     title: "Call 811 and build the temporary access",
     status: "later",
     when: "After the permit is issued",
-    note: "Utility locates at least 72 hours before digging. Then the curb protection, pipe, riprap, stone ramp and silt fence, and a County inspection of the culvert.",
+    note: "Utility locates through Tennessee 811, at least 3 working days before digging. Then the curb protection, pipe, riprap, stone ramp and silt fence, and a County inspection of the culvert.",
     parts: ["protect", "culvert", "riprap", "ramp", "silt"],
+    builds: ["protect", "culvert", "riprap", "ramp", "silt"],
   },
   {
     title: "Restore the house",
@@ -203,6 +208,7 @@ export const steps: {
     when: "At the certificate of occupancy",
     note: "The curb cut, lowered curb and concrete apron, then fresh gravel on the old driveway and a passing spot if it is needed.",
     parts: ["apron", "drive", "passing"],
+    builds: ["apron", "drive", "passing"],
   },
 ];
 
@@ -211,112 +217,285 @@ export const steps: {
 /* ------------------------------------------------------------------ */
 
 export type RuleStatus = "meets" | "planned" | "confirm" | "ask";
+export type Authority = "highway" | "planning" | "zoning" | "state" | "ours";
+
+/** Who sets each rule. The page groups and filters by these. */
+export const authorities: Record<Authority, string> = {
+  highway: "County Highway Department",
+  planning: "County Planning and Engineering",
+  zoning: "Zoning and Subdivision Regulations",
+  state: "State of Tennessee",
+  ours: "Deed and engineer's plans",
+};
+
+/** When the rules below were last read against their sources. */
+export const rulesChecked = "December 14, 2026";
 
 /**
- * The plan checked against the County's driveway permit, the engineer's own
- * plan notes and the deed. "ask" means the plan and the rule disagree, or
+ * The plan checked against every rule we could find that touches a
+ * driveway, a culvert or the entrance: Sumner County's Highway Department,
+ * Planning and Engineering (stormwater, floodplain, land disturbance), the
+ * Zoning Resolution and Subdivision Regulations of the Regional Planning
+ * Commission, and state law. "ask" means the plan and the rule disagree, or
  * the rule may not fit, and the County has to say which way it goes.
+ *
+ * The County adopted a new stormwater resolution, 2609-14, in September
+ * 2026. The County's website still posts the 2021 text, which is what the
+ * stormwater rules below were read from. Ask for the current text.
  */
+const SITE = "https://sumnercountytn.gov/wp-content/uploads";
+const SRC = {
+  driveway: `${SITE}/2024/10/DRIVEWAY-CONNECTION-PERMIT-updated-1.pdf`,
+  roads: "https://sumnercountytn.gov/departments/roads/",
+  row: `${SITE}/2026/04/Permit-for-Right-of-Way_.pdf`,
+  zoning: `${SITE}/2026/02/Sumner-County-Zoning-Resolution-FINAL-Effective-12-8-25.pdf`,
+  subdivision: `${SITE}/2026/05/Sumner-County-Subdivision-Regulations-2026-ADOPTED-4-21-26.pdf`,
+  stormwater: `${SITE}/2021/06/Sumner-County-Stormwater-Resolution.pdf`,
+  ldpChecklist: `${SITE}/2023/01/2020-Land-Disturbance-Checklist.pdf`,
+  fees: `${SITE}/2026/09/Development-Plan-Application-WITH-FEE-SCHEDULE-EFFECTIVE-9-21-2026.pdf`,
+  flood: `${SITE}/2026/04/Flood_Damage_Prevention_Provisions_.pdf`,
+  exit: "https://www.tn.gov/content/dam/tn/environment/water/stormwater/epsc-handbook/wr_permit_stormwater-epsc-handbook-3.3.4-construction-exit.pdf",
+  arap: "https://www.law.cornell.edu/regulations/tennessee/Tenn-Comp-R-Regs-0400-40-07-.03",
+  tn811: "https://tn.gov/tpuc/divisions/uudp-underground-utility-damage-prevention/uudp-underground-utility-damage-prevention-faqs.html",
+  license: "https://www.tn.gov/commerce/regboards/contractor.html",
+  mutcd: "https://mutcd.fhwa.dot.gov/htm/2009/part6/part6d.htm",
+};
+
 export const rules: {
   rule: string;
   plan: string;
   status: RuleStatus;
+  authority: Authority;
   source: string;
+  url?: string;
 }[] = [
+  /* ---- Highway Department ---- */
   {
-    rule: "Culverts must be at least 15 inches across.",
-    plan: "15 to 18 inch plastic pipe.",
-    status: "meets",
-    source: "Driveway Connection Permit, item 10",
-  },
-  {
-    rule: "Culverts must be 20 to 30 feet long.",
-    plan: "About 32 feet, which is longer than the form allows. Ask whether the limit applies to a pipe outside the right of way, or shorten it.",
+    rule: "Driveway culverts are at least 15 inch reinforced concrete pipe.",
+    plan: "The plan calls for 15 to 18 inch plastic (HDPE) pipe. The Zoning Resolution names concrete for every driveway culvert, and so does the permit form for platted lots; the parcel sits in the platted Liberty Creek Campus subdivision. Ask whether plastic is acceptable before buying pipe.",
     status: "ask",
-    source: "Driveway Connection Permit, item 10",
+    authority: "highway",
+    source: "Zoning Resolution 1102.E.3.c; Driveway Connection Permit, item 4",
+    url: SRC.zoning,
   },
   {
-    rule: "A culvert outside the public right of way that serves a public road must be sized by a professional civil engineer, at the owner's expense.",
-    plan: "Cornerstone to confirm the size on the fourth drawing.",
+    rule: "A driveway culvert is at least 15 inches across and 20 to 30 feet long.",
+    plan: "15 to 18 inches meets the size. About 32 feet is longer than the form allows. Ask whether the limit applies to a pipe outside the right of way, or shorten it.",
+    status: "ask",
+    authority: "highway",
+    source: "Driveway Connection Permit, item 10",
+    url: SRC.driveway,
+  },
+  {
+    rule: "A culvert outside the public right of way that serves a public road is sized by a professional civil engineer, at the owner's expense.",
+    plan: "Cornerstone to confirm the size on the fourth drawing and send the engineer's letter with the application.",
     status: "confirm",
+    authority: "highway",
     source: "Driveway Connection Permit, items 3 and 5",
+    url: SRC.driveway,
   },
   {
-    rule: "Planning and Engineering checks whether the crossing is in a floodplain, floodway or blue line stream.",
-    plan: "The plans show the flood zone two ways: the cover sheet says 100 year, the survey says Zone X. Settle it before submittal.",
-    status: "confirm",
-    source: "Driveway Connection Permit, introduction and item 2",
-  },
-  {
-    rule: "A land disturbance permit is generally the first step, though an entrance to a field may not need one.",
-    plan: "Ask whether work this small needs one.",
+    rule: "A driveway connection permit costs $150 for a new pipe, covers sizing and inspection, and is good for 12 months. It is applied for in person at 1051 Old Highway 109 North, Gallatin, Monday to Thursday, paid by cash, check or money order.",
+    plan: "Apply once the drawing is final. The curb cut waits for completion, likely more than a year later, so plan on a renewal or ask whether two permits are better.",
     status: "ask",
-    source: "Driveway Connection Permit, introduction",
+    authority: "highway",
+    source: "Driveway Connection Permit; Highway Department page",
+    url: SRC.roads,
+  },
+  {
+    rule: "Two white survey flags from the Highway Department mark both sides of the connection. Stormwater staff check the floodplain, then the area foreman sizes the pipe.",
+    plan: "Pick up the flags with the permit and set them before the foreman's visit.",
+    status: "planned",
+    authority: "highway",
+    source: "Driveway Connection Permit, items 9 and 10; Highway Department page",
+    url: SRC.roads,
+  },
+  {
+    rule: "After the pipe is laid, the Highway Department inspects it. Keep the permit receipt: the land disturbance permit asks for it.",
+    plan: "Call for inspection before trucks use the entrance, and file the receipt.",
+    status: "planned",
+    authority: "highway",
+    source: "Driveway Connection Permit, item 11; Highway Department page",
+    url: SRC.roads,
+  },
+  {
+    rule: "Any work in a county road right of way needs a right of way permit: $100, a bond set by the Highway Superintendent, applied for at least 10 days ahead, void if work does not start within 6 months. The applicant repairs anything damaged.",
+    plan: "The curb and sidewalk protection sits in the right of way. Ask whether it needs this permit as well as the driveway permit, and what bond the Superintendent would set.",
+    status: "ask",
+    authority: "highway",
+    source: "Permit for Right of Way",
+    url: SRC.row,
+  },
+  {
+    rule: "After approval, the part of the drive inside the public right of way is paved with concrete or asphalt, and a drive meeting the road at 5 percent or steeper is paved 20 feet further in.",
+    plan: "The concrete apron at completion. Ask whether the temporary access, which starts behind the sidewalk, triggers paving sooner, and have the engineer read the slope at the road.",
+    status: "ask",
+    authority: "highway",
+    source: "Driveway Connection Permit, item 11",
+    url: SRC.driveway,
   },
   {
     rule: "Pipes on private property do not need concrete end treatments.",
     plan: "Riprap at both ends, no headwalls.",
     status: "meets",
+    authority: "highway",
     source: "Sumner County, December 4, 2026",
   },
+
+  /* ---- Planning and Engineering ---- */
   {
-    rule: "A driveway connection permit, $150 for a new pipe, covers sizing and inspection, and is good for 12 months.",
-    plan: "The curb cut waits for completion, likely more than a year after the permit. Plan on a renewal, or ask whether two permits are better.",
-    status: "ask",
-    source: "Driveway Connection Permit, header and item 7",
-  },
-  {
-    rule: "White survey flags from the Highway Department mark both sides of the connection.",
-    plan: "Pick them up with the permit.",
-    status: "planned",
-    source: "Driveway Connection Permit, item 9",
-  },
-  {
-    rule: "The Highway Department inspects the culvert before it is approved.",
-    plan: "Inspection after the pipe is laid and before trucks use it.",
-    status: "planned",
-    source: "Driveway Connection Permit, items 7 and 11",
-  },
-  {
-    rule: "After approval, the part of the drive inside the public right of way is paved with concrete or asphalt.",
-    plan: "The concrete apron at completion. Ask whether the temporary access, which starts behind the sidewalk, triggers it sooner.",
-    status: "ask",
-    source: "Driveway Connection Permit, item 11",
-  },
-  {
-    rule: "A drive that meets the right of way at a 5 percent slope or more is paved 20 feet further in.",
-    plan: "The engineer to read the slope at the road off the profile.",
+    rule: "A construction drive has fabric underneath, is at least 50 feet long and 12 feet wide, carries 6 inches of 1½ to 3½ inch rock, uses 3 to 3½ inch rock in the ditch, and crosses on an approved culvert.",
+    plan: "60 to 75 feet by 12 feet on filter fabric, with 6 to 8 inches of #3 stone and crusher run on top. Confirm the stone the contractor brings meets the County's 1½ to 3½ inch size.",
     status: "confirm",
-    source: "Driveway Connection Permit, item 11",
+    authority: "planning",
+    source: "County Land Disturbance Checklist",
+    url: SRC.ldpChecklist,
   },
   {
-    rule: "A stone construction exit goes in before any other construction.",
-    plan: "The stone ramp is the construction exit.",
+    rule: "A land disturbance permit is generally required at one acre of disturbed ground, but also below an acre in the floodplain or as part of a larger plan. It costs $400, plus $75 for zoning compliance, and lapses if work does not start within 180 days or finish within 18 months of starting.",
+    plan: "The temporary access disturbs far less than an acre. Ask whether the floodplain question or the restoration as a whole brings it in, and if so time the start so the curb cut lands inside the 18 months.",
+    status: "ask",
+    authority: "planning",
+    source: "Stormwater Management Resolution 104(2), 104(3)(g); 2026 fee schedule",
+    url: SRC.stormwater,
+  },
+  {
+    rule: "Planning and Engineering checks whether the crossing is in a floodplain, floodway or blue line stream. In a flood zone, a floodplain development permit comes first, fill near the top of a stream bank is limited, and the floodway allows no rise at all.",
+    plan: "The plans show the flood zone two ways: the cover sheet says 100 year, the survey says Zone X. Settle it before submittal.",
+    status: "confirm",
+    authority: "planning",
+    source: "Driveway Connection Permit; Flood Damage Prevention Provisions 3.3, 5.3, 5.5",
+    url: SRC.flood,
+  },
+  {
+    rule: "Streams carry a construction buffer of 30 feet, never under 15. A roadside ditch that runs only after rain is a wet weather conveyance, not a stream, and needs no state stream permit.",
+    plan: "Confirm with Planning and Engineering that the ditch along Wolfpack Way is a roadside ditch and not a stream.",
+    status: "confirm",
+    authority: "planning",
+    source: "Stormwater Management Resolution 104(17); Tenn. Comp. R. & Regs. 0400-40-07-.03",
+    url: SRC.arap,
+  },
+  {
+    rule: "Soil or stone tracked onto the street is removed by the end of each workday.",
+    plan: "The stone ramp is the construction exit. The contractor sweeps Wolfpack Way daily while trucks run.",
+    status: "planned",
+    authority: "planning",
+    source: "Stormwater Management Resolution 104(9)(o)",
+    url: SRC.stormwater,
+  },
+
+  /* ---- Zoning and Subdivision Regulations ---- */
+  {
+    rule: "A museum is a permitted use in the Institutional district, under Cultural and Recreation Services.",
+    plan: "The parcel is zoned Institutional. The house as a museum is allowed by right.",
     status: "meets",
-    source: "Cornerstone plan notes, erosion control note 4",
+    authority: "zoning",
+    source: "Zoning Resolution, Appendices B and C",
+    url: SRC.zoning,
+  },
+  {
+    rule: "A vision triangle at the driveway, 20 feet along the right of way and 15 feet along the drive, is kept clear.",
+    plan: "Keep stone piles, equipment, silt fence and new planting out of it.",
+    status: "planned",
+    authority: "zoning",
+    source: "Zoning Resolution, Appendix A",
+    url: SRC.zoning,
+  },
+  {
+    rule: "A driveway may be no steeper than 20 percent.",
+    plan: "The engineer's profile shows a gentle climb from the road to the house, far under the limit.",
+    status: "meets",
+    authority: "zoning",
+    source: "Zoning Resolution 1102",
+    url: SRC.zoning,
+  },
+  {
+    rule: "Parking for anything but a house is hard surfaced (asphalt, concrete or another dustless material), or pervious pavers with approval. A museum needs one space for each 800 square feet.",
+    plan: "The budget's parking line is for grade and gravel. Ask before building the lot whether gravel is acceptable, or price a hard or pervious surface.",
+    status: "ask",
+    authority: "zoning",
+    source: "Zoning Resolution 1102.E.4; Appendix D",
+    url: SRC.zoning,
+  },
+  {
+    rule: "Every building permit except a house needs a site plan, stamped by Tennessee professionals and approved by the Regional Planning Commission. A parking lot with no new building can be approved by staff.",
+    plan: "Ask whether the restoration's building permit brings in a site plan. If it does, the drive and the parking belong on it.",
+    status: "confirm",
+    authority: "zoning",
+    source: "Zoning Resolution 1408.C",
+    url: SRC.zoning,
+  },
+  {
+    rule: "In a Historic Overlay District, any new parking or driveway area goes to the design review committee first.",
+    plan: "Confirm whether the parcel lies in a Historic Overlay District. If it does not, this does not apply.",
+    status: "confirm",
+    authority: "zoning",
+    source: "Zoning Resolution 1505.A",
+    url: SRC.zoning,
+  },
+
+  /* ---- State of Tennessee ---- */
+  {
+    rule: "Call Tennessee 811 at least 3 and no more than 10 working days before digging, mark the dig area in white, and refresh the ticket if digging runs past 15 days.",
+    plan: "Before the pipe trench.",
+    status: "planned",
+    authority: "state",
+    source: "Underground Utility Damage Prevention Act, Tenn. Code Ann. 65-31-106",
+    url: SRC.tn811,
   },
   {
     rule: "State stormwater coverage applies at one acre of disturbed ground or more.",
     plan: "The temporary access disturbs a small fraction of that.",
     status: "meets",
-    source: "Cornerstone plan notes, grading note 2",
+    authority: "state",
+    source: "TDEC Construction General Permit; Cornerstone grading note 2",
+    url: SRC.exit,
   },
   {
-    rule: "Call Tennessee 811 at least 72 hours before digging.",
-    plan: "Before the pipe trench.",
+    rule: "A construction exit is clean washed stone on fabric, flared with about a 20 foot turning radius where it meets the road, with a water bar if it slopes toward the road.",
+    plan: "Ask how loaded trucks will turn in over a curb that stays uncut, and whether the ramp needs a flare at the sidewalk.",
+    status: "ask",
+    authority: "state",
+    source: "TDEC Erosion Prevention and Sediment Control Handbook 3.3.4",
+    url: SRC.exit,
+  },
+  {
+    rule: "Where work touches a sidewalk, an accessible route for pedestrians is kept open.",
+    plan: "The plywood keeps the sidewalk usable. Keep it flush, firm and free of mud, since the sidewalk serves the Liberty Creek campus.",
     status: "planned",
-    source: "Cornerstone plan notes, site demolition note 1",
+    authority: "state",
+    source: "MUTCD 6D.01",
+    url: SRC.mutcd,
+  },
+  {
+    rule: "A licensed contractor is required for any job of $25,000 or more, materials and labor together.",
+    plan: "Each job stays small enough for a local operator. Require proof of insurance either way.",
+    status: "meets",
+    authority: "state",
+    source: "Tennessee Board for Licensing Contractors",
+    url: SRC.license,
+  },
+
+  /* ---- Our own documents ---- */
+  {
+    rule: "A stone construction exit goes in before any other construction.",
+    plan: "The stone ramp is the construction exit.",
+    status: "meets",
+    authority: "ours",
+    source: "Cornerstone plan notes, erosion control note 4",
   },
   {
     rule: "Access to the property conforms to the state's stream mitigation plan.",
     plan: "The drive stays inside the 50 foot easement and out of the protected mitigation ground.",
     status: "meets",
+    authority: "ours",
     source: "Deed, Book 6928, page 761",
   },
   {
     rule: "The plans carry the property's correct address.",
     plan: "The drawings still say 212 Wolfpack Way. The address is 300 Wolfpack Way, settled with the County and the E911 center.",
     status: "confirm",
+    authority: "ours",
     source: "Sumner County and E911, November 2026",
   },
 ];
@@ -363,3 +542,54 @@ export const asDrawn = {
   high: 60000,
   note: "The engineer's November 24 drawing builds all 475 feet at once, 18 feet wide, with two poured headwalls, a concrete ramp at the curb and half an acre of topsoil and seed, all before the heavy work begins.",
 };
+
+/* ------------------------------------------------------------------ */
+/* THE ESTIMATOR                                                        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Line items from the December 1, 2026 estimate, sections 4 to 6. The page
+ * adds them up live as choices change. `materials` marks what the Friends
+ * buy tax free; `optional` items can be switched off; `choice` items take
+ * one of their options.
+ */
+export type EstimateItem = {
+  id: string;
+  phase: "now" | "later";
+  label: string;
+  low: number;
+  high: number;
+  materials?: boolean;
+  optional?: boolean;
+  choice?: { label: string; low: number; high: number }[];
+};
+
+export const estimateItems: EstimateItem[] = [
+  {
+    id: "pipe", phase: "now", label: "Culvert pipe, about 32 feet", low: 450, high: 900, materials: true,
+    choice: [
+      { label: "Not settled", low: 450, high: 900 },
+      { label: "15 inch", low: 450, high: 450 },
+      { label: "18 inch", low: 900, high: 900 },
+    ],
+  },
+  { id: "machine", phase: "now", label: "Machine work: lay the pipe, riprap, build the ramp", low: 2000, high: 4000 },
+  { id: "stone", phase: "now", label: "Stone, about 80 to 110 tons", low: 2800, high: 5000, materials: true },
+  { id: "fabric", phase: "now", label: "Filter fabric", low: 200, high: 400, materials: true },
+  { id: "protect", phase: "now", label: "Curb and sidewalk protection", low: 200, high: 500 },
+  { id: "permit", phase: "now", label: "Silt fence and County permit", low: 500, high: 1700 },
+  { id: "apron", phase: "later", label: "Curb cut, lowered curb and concrete apron", low: 2000, high: 5000 },
+  { id: "crusher", phase: "later", label: "Crusher run on the old driveway", low: 2200, high: 4000, materials: true },
+  { id: "shaping", phase: "later", label: "Shaping and packing", low: 500, high: 1250 },
+  { id: "passing", phase: "later", label: "One passing spot", low: 300, high: 750, optional: true },
+];
+
+/** Engineering, charged to the architecture and engineering line. */
+export const engineeringItems = [
+  { id: "cornerstone", label: "Cornerstone contract", low: 8000, high: 8000 },
+  { id: "redraw", label: "Fourth drawing, if outside the fee", low: 0, high: 1500 },
+  { id: "stakes", label: "Grade stakes, if not included", low: 0, high: 1000 },
+] as const;
+
+/** Tennessee and Sumner County sales tax, the rate on the Friends' own supplier quote. */
+export const salesTaxRate = 0.0975;

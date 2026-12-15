@@ -1,26 +1,29 @@
 ---
 /**
  * The Access Drive. How trucks, and later visitors, get from Wolfpack Way
- * to the house: a site map you can click, the order things happen in, the
- * plan checked against the County's rules, and the cost against the
- * budget.
+ * to the house, built as a small application:
+ *
+ *   01 The site      a step player drives two drawings; each piece draws
+ *                    itself in at the step where it is built
+ *   02 The sequence  the same steps as a list; each one opens in the player
+ *   03 The rules     the plan against the County's rules, filterable
+ *   04 The cost      a live estimator against the budget
  *
  * ALL CONTENT IS IN src/data/access.ts. Edit statuses and figures there.
+ * The drawings are src/components/AccessPlan.astro.
  *
  * UNLINKED AND NOINDEX, like Visit. Nothing on the site points here yet.
  * Before linking it from The Restoration, decide whether the cost section
  * stays public (showCosts in the data file).
- *
- * The map is src/components/AccessPlan.astro, drawn twice: the whole site
- * and the entrance close up.
  */
 import Base from "../../../layouts/Base.astro";
 import PageHero from "../../../components/PageHero.astro";
 import GiveBand from "../../../components/GiveBand.astro";
 import AccessPlan from "../../../components/AccessPlan.astro";
 import {
-  updated, showCosts, parts, steps, rules,
-  phases, budget, parkingLine, engineering, asDrawn,
+  updated, showCosts, parts, steps, rules, authorities, rulesChecked,
+  budget, parkingLine, engineering, asDrawn,
+  estimateItems, engineeringItems, salesTaxRate,
 } from "../../../data/access";
 
 const usd = (n: number) =>
@@ -30,23 +33,27 @@ const stepLabel = { done: "Done", underway: "Under way", next: "Next", later: "L
 const ruleLabel = { meets: "Meets it", planned: "Planned", confirm: "To confirm", ask: "Ask the County" } as const;
 const ruleOrder = ["ask", "confirm", "planned", "meets"] as const;
 const ruleCounts = ruleOrder.map((s) => ({ s, n: rules.filter((r) => r.status === s).length }));
-const sortedRules = [...rules].sort((a, b) => ruleOrder.indexOf(a.status) - ruleOrder.indexOf(b.status));
-
+const authorityOrder = Object.keys(authorities) as (keyof typeof authorities)[];
+const sortedRules = [...rules].sort(
+  (a, b) =>
+    authorityOrder.indexOf(a.authority) - authorityOrder.indexOf(b.authority) ||
+    ruleOrder.indexOf(a.status) - ruleOrder.indexOf(b.status),
+);
+const authorityCounts = authorityOrder.map((a) => ({ a, n: rules.filter((r) => r.authority === a).length }));
 const phaseLabel = { now: "Now", later: "At completion", existing: "There already" } as const;
 
-/* Cost scale: every bar is drawn against the same 0 to SCALE axis. */
-const constructionLow = phases.reduce((t, p) => t + p.low, 0);
-const constructionHigh = phases.reduce((t, p) => t + p.high, 0);
-const constructionMid = Math.round((constructionLow + constructionHigh) / 2 / 100) * 100;
+/** Where the project stands today: the first step still under way. */
+const todayIndex = Math.max(0, steps.findIndex((s) => s.status === "underway"));
+
 const budgetTotal = budget.reduce((t, b) => t + b.amount, 0);
-const SCALE = asDrawn.high;
-const pct = (n: number) => `${((n / SCALE) * 100).toFixed(2)}%`;
-const bars = [
-  ...phases.map((p) => ({ label: p.label, low: p.low, high: p.high, kind: "phase" })),
-  { label: "Construction together", low: constructionLow, high: constructionHigh, kind: "total" },
-  { label: asDrawn.label, low: asDrawn.low, high: asDrawn.high, kind: "compare" },
-];
-const ticks = [0, 10000, 20000, 30000, 40000, 50000, 60000];
+
+/** Everything the scripts need, in one block, read once on load. */
+const appData = {
+  todayIndex,
+  steps: steps.map((s) => ({ ...s, statusLabel: stepLabel[s.status] })),
+  parts: parts.map((p) => ({ ...p, phaseLabel: phaseLabel[p.phase] })),
+  estimate: { items: estimateItems, engineering: engineeringItems, budget: budgetTotal, taxRate: salesTaxRate },
+};
 
 const stats = [
   { figure: "About 475 feet", label: "From the road to the house" },
@@ -70,64 +77,102 @@ const stats = [
     scrim={[0.95, 0.86, 0.8]}
   />
 
+  <script is:inline type="application/json" id="access-data" set:html={JSON.stringify(appData)} />
+
   <!-- 01 ------------------------------------------------------------- -->
   <section class="band band--map torn-top" id="map">
     <div class="container">
       <p class="eyebrow" data-aos="fade-up">01 &middot; The Site</p>
-      <h2 class="sec__headline" data-aos="fade-up" data-aos-delay="100">What gets built, and when.</h2>
+      <h2 class="sec__headline" data-aos="fade-up" data-aos-delay="100">Watch it get built.</h2>
       <p class="sec__lead" data-aos="fade-up" data-aos-delay="200">
-        We build only the entrance now, because months of trucks would tear up
-        anything finer. The permanent connection to the road waits for the
-        end. Choose a phase, then anything on the map or in the key.
+        Press play, or step through by hand. Each piece appears on the
+        drawings at the step where it is built, and anything still to come is
+        drawn faintly. Tap any piece to read about it.
       </p>
 
-      <div class="site" data-show="all">
-        <div class="site__toolbar" role="radiogroup" aria-label="Show on the map">
-          <button type="button" class="chip" role="radio" aria-checked="true" data-show-btn="all">Everything</button>
-          <button type="button" class="chip" role="radio" aria-checked="false" data-show-btn="now">Now</button>
-          <button type="button" class="chip" role="radio" aria-checked="false" data-show-btn="later">At completion</button>
+      <div class="app" data-app tabindex="-1">
+        <div class="player">
+          <div class="player__controls">
+            <button type="button" class="ctl" data-prev aria-label="Previous step">
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10.5 2.5 5 8l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </button>
+            <button type="button" class="ctl ctl--play" data-play aria-pressed="false">
+              <svg class="ico-play" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor" /></svg>
+              <svg class="ico-pause" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 2.5h3v11H4zM9 2.5h3v11H9z" fill="currentColor" /></svg>
+              <span data-play-label>Play</span>
+            </button>
+            <button type="button" class="ctl" data-next aria-label="Next step">
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M5.5 2.5 11 8l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </button>
+            <button type="button" class="ctl ctl--today" data-today>Today</button>
+          </div>
+
+          <ol class="scrub" role="list" aria-label="Steps">
+            <span class="scrub__fill" data-fill aria-hidden="true"></span>
+            {steps.map((s, i) => (
+              <li class="scrub__item">
+                <button
+                  type="button"
+                  class={`scrub__dot scrub__dot--${s.status}`}
+                  data-step={i}
+                  aria-label={`Step ${i + 1}: ${s.title}, ${stepLabel[s.status]}`}
+                >
+                  <span class="scrub__n">{i + 1}</span>
+                </button>
+                {i === todayIndex && <span class="scrub__here" aria-hidden="true">We are here</span>}
+              </li>
+            ))}
+          </ol>
         </div>
 
         <div class="site__grid">
-          <figure class="site__figure">
-            <div class="views">
-              <div class="view view--site">
-                <p class="view__label">The whole site</p>
-                <AccessPlan view="site" />
-              </div>
-              <div class="view view--entrance">
-                <p class="view__label">The entrance, up close</p>
-                <AccessPlan view="entrance" />
-              </div>
-            </div>
-            <figcaption class="site__caption">
-              Drawn from Cornerstone Development Services' plan set 26.246CDS.
-              A schematic, not a construction drawing. Updated {updated}.
-            </figcaption>
-          </figure>
-
-          <div class="site__side">
-            <div class="detail" aria-live="polite">
-              <p class="detail__when" data-detail-when>Start here</p>
-              <h3 class="detail__name" data-detail-name>Choose any part of the plan.</h3>
-              <p class="detail__body" data-detail-body>
-                Tap a piece of the map or a line in the key to see what it is,
-                why it is there and when it gets built.
-              </p>
-            </div>
-
-            <ul class="key" role="list">
-              {parts.map((p) => (
-                <li>
-                  <button type="button" class="key__btn" data-key={p.id} data-phase={p.phase} data-when={p.when} data-body={p.body} aria-pressed="false">
-                    <span class={`key__swatch key__swatch--${p.id}`} aria-hidden="true"></span>
-                    <span class="key__name">{p.name}</span>
-                    <span class={`key__phase key__phase--${p.phase}`}>{phaseLabel[p.phase]}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+          <div class="view view--entrance">
+            <p class="view__label">The entrance, up close</p>
+            <AccessPlan view="entrance" />
           </div>
+
+          <div class="panel" aria-live="polite">
+            <div class="panel__step" data-panel-step>
+              <p class="panel__eyebrow">
+                <span data-p-count></span>
+                <span class="pill" data-p-pill></span>
+              </p>
+              <h3 class="panel__title" data-p-title></h3>
+              <p class="panel__when" data-p-when></p>
+              <p class="panel__body" data-p-note></p>
+              <ul class="panel__parts" role="list" data-p-parts></ul>
+            </div>
+            <div class="panel__part" data-panel-part hidden>
+              <p class="panel__eyebrow"><span data-q-when></span></p>
+              <h3 class="panel__title" data-q-name></h3>
+              <p class="panel__body" data-q-body></p>
+              <button type="button" class="panel__back" data-q-back>Back to the step</button>
+            </div>
+            <div class="panel__progress" aria-hidden="true"><span data-progress></span></div>
+          </div>
+
+          <div class="view view--site">
+            <p class="view__label">The whole site</p>
+            <AccessPlan view="site" />
+          </div>
+
+          <ul class="key" role="list">
+            {parts.map((p) => (
+              <li>
+                <button type="button" class="key__btn" data-key={p.id} aria-pressed="false">
+                  <span class={`key__swatch key__swatch--${p.id}`} aria-hidden="true"></span>
+                  <span class="key__name">{p.name}</span>
+                  <span class="key__state" data-key-state></span>
+                </button>
+              </li>
+            ))}
+          </ul>
+
+          <p class="site__caption">
+            Drawn from Cornerstone Development Services' plan set 26.246CDS.
+            A schematic, not a construction drawing. Updated {updated}.
+            Arrow keys step through the plan.
+          </p>
         </div>
       </div>
     </div>
@@ -146,20 +191,17 @@ const stats = [
 
       <ol class="steps" role="list">
         {steps.map((s, i) => (
-          <li class={`step step--${s.status}`}>
+          <li class={`step step--${s.status}`} data-step-row={i}>
             <span class="step__n" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
             <div class="step__body">
               <p class="step__meta">
                 <span class={`pill pill--${s.status}`}>{stepLabel[s.status]}</span>
                 <span class="step__when">{s.when}</span>
+                {i === todayIndex && <span class="step__here">We are here</span>}
               </p>
               <h3 class="step__title">{s.title}</h3>
               <p class="step__note">{s.note}</p>
-              {s.parts && s.parts.length > 0 && (
-                <button type="button" class="step__show" data-show-parts={s.parts.join(",")} data-step-title={s.title}>
-                  Show on the map
-                </button>
-              )}
+              <button type="button" class="step__show" data-goto-step={i}>Open on the map</button>
             </div>
           </li>
         ))}
@@ -173,28 +215,50 @@ const stats = [
       <p class="eyebrow" data-aos="fade-up">03 &middot; The Rules</p>
       <h2 class="sec__headline" data-aos="fade-up" data-aos-delay="100">Checked against the County's rules.</h2>
       <p class="sec__lead" data-aos="fade-up" data-aos-delay="200">
-        We read the plan against Sumner County's driveway connection permit,
-        the engineer's own plan notes and the deed. Where the plan and a rule
-        disagree, we ask the County before anything is built.
+        We read the plan against every rule we could find that touches a
+        driveway, a culvert or the entrance: Sumner County's Highway
+        Department, Planning and Engineering, the Zoning Resolution and
+        Subdivision Regulations, and state law. Where the plan and a rule
+        disagree, we ask the County before anything is built. Checked
+        {rulesChecked}.
       </p>
 
-      <ul class="tally" role="list">
+      <div class="filters" role="group" aria-label="Filter the rules by status">
+        <button type="button" class="filter" data-filter="all" aria-pressed="true">
+          <span class="filter__n">{rules.length}</span> All
+        </button>
         {ruleCounts.map((c) => (
-          <li class={`tally__item tally__item--${c.s}`}>
-            <span class="tally__n">{c.n}</span>
-            <span class="tally__label">{ruleLabel[c.s]}</span>
-          </li>
+          <button type="button" class={`filter filter--${c.s}`} data-filter={c.s} aria-pressed="false">
+            <span class="filter__n">{c.n}</span> {ruleLabel[c.s]}
+          </button>
         ))}
-      </ul>
+      </div>
+
+      <div class="filters filters--who" role="group" aria-label="Filter the rules by who sets them">
+        <button type="button" class="filter filter--who" data-who="all" aria-pressed="true">Everyone</button>
+        {authorityCounts.map((c) => (
+          <button type="button" class="filter filter--who" data-who={c.a} aria-pressed="false">
+            {authorities[c.a]} <span class="filter__count">{c.n}</span>
+          </button>
+        ))}
+      </div>
+      <p class="rules__empty" data-rules-empty hidden>No rules match both filters.</p>
 
       <ul class="rules" role="list">
         {sortedRules.map((r) => (
-          <li class={`rule rule--${r.status}`}>
-            <span class={`badge badge--${r.status}`}>{ruleLabel[r.status]}</span>
+          <li class={`rule rule--${r.status}`} data-rule={r.status} data-rule-who={r.authority}>
+            <p class="rule__top">
+              <span class={`badge badge--${r.status}`}>{ruleLabel[r.status]}</span>
+              <span class="rule__who">{authorities[r.authority]}</span>
+            </p>
             <div class="rule__text">
               <p class="rule__rule">{r.rule}</p>
               <p class="rule__plan"><span class="rule__tag">Our plan:</span> {r.plan}</p>
-              <p class="rule__source">{r.source}</p>
+              <p class="rule__source">
+                {r.url ? (
+                  <a href={r.url} target="_blank" rel="noopener">{r.source}<span class="visually-hidden">, opens in a new tab</span></a>
+                ) : r.source}
+              </p>
             </div>
           </li>
         ))}
@@ -206,77 +270,107 @@ const stats = [
     <section class="band band--cost" id="cost">
       <div class="container">
         <p class="eyebrow" data-aos="fade-up">04 &middot; The Cost</p>
-        <h2 class="sec__headline" data-aos="fade-up" data-aos-delay="100">Inside the budget, as planned.</h2>
+        <h2 class="sec__headline" data-aos="fade-up" data-aos-delay="100">Try the numbers.</h2>
         <p class="sec__lead" data-aos="fade-up" data-aos-delay="200">
-          The Friends pay for the access drive. These are planning figures for
-          budgeting and for judging bids, not a contractor's price. Pipe and
-          stone are bought tax free and contractors bid labor and equipment only.
+          The Friends pay for the access drive. Change the choices below and the
+          total moves against the budget. These are planning figures for
+          budgeting and for judging bids, not a contractor's price.
         </p>
 
-        <div class="cost">
-          <div class="cost__chart" role="img" aria-label={`Construction is estimated at ${usd(constructionLow)} to ${usd(constructionHigh)}, about ${usd(constructionMid)} at the middle, against ${usd(budgetTotal)} budgeted. The full length design as drawn comes to ${usd(asDrawn.low)} to ${usd(asDrawn.high)}.`}>
-            <div class="axis" aria-hidden="true">
-              {ticks.map((t) => (
-                <span class="axis__tick" style={`left:${pct(t)}`}>{t === 0 ? "$0" : `$${t / 1000}K`}</span>
-              ))}
-            </div>
-            <div class="bars" aria-hidden="true">
-              <span class="budget-line" style={`left:${pct(budgetTotal)}`}>
-                <span class="budget-line__label">Budget {usd(budgetTotal)}</span>
-              </span>
-              {bars.map((b) => (
-                <div class={`bar bar--${b.kind}`}>
-                  <span class="bar__label">{b.label}</span>
-                  <span class="bar__track">
-                    <span class="bar__range" style={`left:${pct(b.low)};width:${pct(b.high - b.low)}`}></span>
-                  </span>
-                  <span class="bar__value">{usd(b.low)} to {usd(b.high)}</span>
-                </div>
-              ))}
-            </div>
+        <div class="est" data-est>
+          <div class="est__items">
+            {(["now", "later"] as const).map((ph) => (
+              <fieldset class="est__group">
+                <legend class="est__h">{ph === "now" ? "Now, for construction" : "At completion"}</legend>
+                <ul class="est__list" role="list">
+                  {estimateItems.filter((it) => it.phase === ph).map((it) => (
+                    <li class="est__row" data-item={it.id}>
+                      <div class="est__label">
+                        {it.optional ? (
+                          <label class="check">
+                            <input type="checkbox" checked data-opt={it.id} />
+                            <span>{it.label}</span>
+                          </label>
+                        ) : (
+                          <span>{it.label}</span>
+                        )}
+                        {it.materials && <span class="est__tag">Tax free</span>}
+                        {it.choice && (
+                          <span class="seg" role="radiogroup" aria-label={`${it.label}: size`}>
+                            {it.choice.map((c, ci) => (
+                              <button type="button" class="seg__btn" role="radio" aria-checked={ci === 0 ? "true" : "false"} data-choice={it.id} data-ci={ci}>{c.label}</button>
+                            ))}
+                          </span>
+                        )}
+                      </div>
+                      <span class="est__range" data-range={it.id}>{usd(it.low)} to {usd(it.high)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </fieldset>
+            ))}
+            <label class="switch">
+              <input type="checkbox" data-eng />
+              <span class="switch__track" aria-hidden="true"><span class="switch__knob"></span></span>
+              <span>Add engineering. It is paid from the architecture and engineering budget, not the driveway lines.</span>
+            </label>
           </div>
 
-          <div class="cost__cols">
-            <div>
-              <h3 class="cost__h">The two phases</h3>
-              <dl class="ledger">
-                {phases.map((p) => (
-                  <div class="ledger__row">
-                    <dt>{p.label}<span class="ledger__what">{p.what}</span></dt>
-                    <dd>{usd(p.low)} to {usd(p.high)}</dd>
-                  </div>
-                ))}
-                <div class="ledger__row ledger__row--total">
-                  <dt>Construction together<span class="ledger__what">About {usd(constructionMid)} at the middle of the range.</span></dt>
-                  <dd>{usd(constructionLow)} to {usd(constructionHigh)}</dd>
-                </div>
-              </dl>
+          <aside class="est__sum" aria-live="polite">
+            <p class="est__k">Construction</p>
+            <p class="est__big"><span data-o-low></span> <span class="est__to">to</span> <span data-o-high></span></p>
+            <p class="est__mid">About <strong data-o-mid></strong> at the middle</p>
+
+            <div class="gauge" aria-hidden="true">
+              <span class="gauge__range" data-g-range></span>
+              <span class="gauge__mid" data-g-mid></span>
+              <span class="gauge__budget" data-g-budget><span>Budget {usd(budgetTotal)}</span></span>
             </div>
-            <div>
-              <h3 class="cost__h">The budget it comes from</h3>
-              <dl class="ledger">
-                {budget.map((b) => (
-                  <div class="ledger__row">
-                    <dt>{b.line}</dt>
-                    <dd>{usd(b.amount)}</dd>
-                  </div>
-                ))}
-                <div class="ledger__row ledger__row--total">
-                  <dt>Access drive lines</dt>
-                  <dd>{usd(budgetTotal)}</dd>
+            <p class="est__verdict" data-o-verdict></p>
+
+            <dl class="est__dl">
+              <div><dt>Now</dt><dd data-o-now></dd></div>
+              <div><dt>At completion</dt><dd data-o-later></dd></div>
+              <div><dt>Saved by buying tax free</dt><dd data-o-tax></dd></div>
+              <div data-o-eng-row hidden><dt>Engineering</dt><dd data-o-eng></dd></div>
+              <div class="est__all" data-o-all-row hidden><dt>All in</dt><dd data-o-all></dd></div>
+            </dl>
+          </aside>
+        </div>
+
+        <div class="cost__cols">
+          <div>
+            <h3 class="cost__h">The budget it comes from</h3>
+            <dl class="ledger">
+              {budget.map((b) => (
+                <div class="ledger__row">
+                  <dt>{b.line}</dt>
+                  <dd>{usd(b.amount)}</dd>
                 </div>
-                <div class="ledger__row ledger__row--aside">
-                  <dt>{parkingLine.line}<span class="ledger__what">Untouched by this plan.</span></dt>
-                  <dd>{usd(parkingLine.amount)}</dd>
-                </div>
-                <div class="ledger__row ledger__row--aside">
-                  <dt>{engineering.label}<span class="ledger__what">{engineering.note}</span></dt>
-                  <dd>{usd(engineering.amount)}</dd>
-                </div>
-              </dl>
-            </div>
+              ))}
+              <div class="ledger__row ledger__row--total">
+                <dt>Access drive lines</dt>
+                <dd>{usd(budgetTotal)}</dd>
+              </div>
+              <div class="ledger__row ledger__row--aside">
+                <dt>{parkingLine.line}<span class="ledger__what">Untouched by this plan.</span></dt>
+                <dd>{usd(parkingLine.amount)}</dd>
+              </div>
+            </dl>
           </div>
-          <p class="cost__note">{asDrawn.note} Building only the entrance now, and finishing at the end, is how the plan fits the budget.</p>
+          <div>
+            <h3 class="cost__h">For comparison</h3>
+            <dl class="ledger">
+              <div class="ledger__row">
+                <dt>{asDrawn.label}<span class="ledger__what">{asDrawn.note}</span></dt>
+                <dd>{usd(asDrawn.low)} to {usd(asDrawn.high)}</dd>
+              </div>
+              <div class="ledger__row ledger__row--aside">
+                <dt>{engineering.label}<span class="ledger__what">{engineering.note}</span></dt>
+                <dd>{usd(engineering.amount)}</dd>
+              </div>
+            </dl>
+          </div>
         </div>
       </div>
     </section>
@@ -286,72 +380,305 @@ const stats = [
 </Base>
 
 <script>
-  const site = document.querySelector<HTMLElement>(".site");
-  if (site) {
-    const svgParts = Array.from(site.querySelectorAll<SVGGElement>(".part"));
-    const keyBtns = Array.from(site.querySelectorAll<HTMLButtonElement>("[data-key]"));
-    const showBtns = Array.from(site.querySelectorAll<HTMLButtonElement>("[data-show-btn]"));
-    const elWhen = site.querySelector<HTMLElement>("[data-detail-when]")!;
-    const elName = site.querySelector<HTMLElement>("[data-detail-name]")!;
-    const elBody = site.querySelector<HTMLElement>("[data-detail-body]")!;
+  type Part = { id: string; phase: string; phaseLabel: string; name: string; when: string; body: string };
+  type Step = { title: string; status: string; statusLabel: string; when: string; note: string; parts?: string[]; builds?: string[] };
+  type Item = { id: string; phase: "now" | "later"; label: string; low: number; high: number; materials?: boolean; optional?: boolean; choice?: { label: string; low: number; high: number }[] };
+  type Data = {
+    todayIndex: number;
+    steps: Step[];
+    parts: Part[];
+    estimate: { items: Item[]; engineering: { id: string; low: number; high: number }[]; budget: number; taxRate: number };
+  };
 
-    // The key buttons carry the copy, so the words live in the data file only.
-    const info = new Map<string, { name: string; when: string; body: string }>();
-    keyBtns.forEach((b) => {
-      const id = b.dataset.key!;
-      info.set(id, {
-        name: b.querySelector(".key__name")?.textContent ?? "",
-        when: b.dataset.when ?? "",
-        body: b.dataset.body ?? "",
+  const data: Data = JSON.parse(document.getElementById("access-data")!.textContent!);
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const usd = (n: number) =>
+    new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(Math.round(n));
+  const partById = new Map(data.parts.map((p) => [p.id, p]));
+
+  /* ---------------- 01 THE PLAYER ---------------- */
+  const app = document.querySelector<HTMLElement>("[data-app]");
+  if (app) {
+    const $ = <T extends Element = HTMLElement>(sel: string) => app.querySelector<T>(sel)!;
+    const svgParts = Array.from(app.querySelectorAll<SVGGElement>(".part"));
+    const dots = Array.from(app.querySelectorAll<HTMLButtonElement>("[data-step]"));
+    const keyBtns = Array.from(app.querySelectorAll<HTMLButtonElement>("[data-key]"));
+    const rows = Array.from(document.querySelectorAll<HTMLElement>("[data-step-row]"));
+    const panel = $<HTMLElement>(".panel");
+    const panelStep = $<HTMLElement>("[data-panel-step]");
+    const panelPart = $<HTMLElement>("[data-panel-part]");
+    const playBtn = $<HTMLButtonElement>("[data-play]");
+    const playLabel = $<HTMLElement>("[data-play-label]");
+    const fill = $<HTMLElement>("[data-fill]");
+    const progress = $<HTMLElement>("[data-progress]");
+    const last = data.steps.length - 1;
+
+    // The step at which each part first exists. A part no step builds (the
+    // ditch) was always there.
+    const builtAt = new Map<string, number>();
+    data.steps.forEach((s, i) => (s.builds ?? []).forEach((id) => { if (!builtAt.has(id)) builtAt.set(id, i); }));
+    const isBuilt = (id: string, i: number) => !builtAt.has(id) || builtAt.get(id)! <= i;
+
+    let current = data.todayIndex;
+    let selectedPart: string | null = null;
+    let timer: number | undefined;
+    let first = true;
+
+    function render(prev: number | null) {
+      const step = data.steps[current];
+      const focus = new Set(selectedPart ? [selectedPart] : step.parts ?? []);
+      const fresh = new Set(
+        prev !== null && prev < current ? data.steps.slice(prev + 1, current + 1).flatMap((s) => s.builds ?? []) : [],
+      );
+
+      svgParts.forEach((p) => {
+        const id = p.dataset.part!;
+        p.classList.toggle("is-future", !isBuilt(id, current));
+        p.classList.toggle("is-focus", focus.has(id));
+        p.classList.remove("is-new");
+        if (fresh.has(id) && !reduced) {
+          void p.getBoundingClientRect();
+          p.classList.add("is-new");
+        }
       });
+
+      dots.forEach((d, i) => {
+        d.classList.toggle("is-current", i === current);
+        if (i === current) d.setAttribute("aria-current", "step");
+        else d.removeAttribute("aria-current");
+      });
+      // The rail runs from the first dot's centre (5%) to the last (95%).
+      fill.style.width = `${(current / last) * 90}%`;
+      progress.style.width = `${((current + 1) / data.steps.length) * 100}%`;
+      rows.forEach((r, i) => r.classList.toggle("is-current", i === current));
+
+      keyBtns.forEach((b) => {
+        const id = b.dataset.key!;
+        const built = isBuilt(id, current);
+        b.setAttribute("aria-pressed", String(selectedPart === id));
+        b.classList.toggle("is-future", !built);
+        b.classList.toggle("is-focus", focus.has(id));
+        b.querySelector("[data-key-state]")!.textContent = !built
+          ? partById.get(id)!.phaseLabel
+          : builtAt.get(id) === current ? "Built this step" : "In place";
+      });
+
+      if (selectedPart) {
+        const p = partById.get(selectedPart)!;
+        panelStep.hidden = true;
+        panelPart.hidden = false;
+        $("[data-q-when]").textContent = p.when;
+        $("[data-q-name]").textContent = p.name;
+        $("[data-q-body]").textContent = p.body;
+        $("[data-q-back]").textContent = `Back to step ${current + 1}`;
+      } else {
+        panelPart.hidden = true;
+        panelStep.hidden = false;
+        $("[data-p-count]").textContent = `Step ${current + 1} of ${data.steps.length}`;
+        const pill = $("[data-p-pill]");
+        pill.textContent = step.statusLabel;
+        pill.className = `pill pill--${step.status}`;
+        $("[data-p-title]").textContent = step.title;
+        $("[data-p-when]").textContent = step.when;
+        $("[data-p-note]").textContent = step.note;
+        $("[data-p-parts]").replaceChildren(
+          ...(step.parts ?? []).map((id) => {
+            const li = document.createElement("li");
+            const b = document.createElement("button");
+            const built = isBuilt(id, current);
+            const tag = builtAt.get(id) === current ? "Built now" : built ? "In place" : "Planned";
+            b.type = "button";
+            b.className = "chip-part";
+            const dot = document.createElement("span");
+            dot.className = `chip-part__dot chip-part__dot--${built ? "on" : "off"}`;
+            const t = document.createElement("span");
+            t.className = "chip-part__tag";
+            t.textContent = tag;
+            b.append(dot, partById.get(id)!.name, t);
+            b.addEventListener("click", () => selectPart(id));
+            li.append(b);
+            return li;
+          }),
+        );
+      }
+
+      if (!first && !reduced) {
+        panel.classList.remove("is-swap");
+        void panel.offsetWidth;
+        panel.classList.add("is-swap");
+      }
+      first = false;
+    }
+
+    function go(i: number) {
+      const prev = current;
+      current = Math.max(0, Math.min(last, i));
+      selectedPart = null;
+      render(prev);
+    }
+    function selectPart(id: string) {
+      selectedPart = id;
+      render(null);
+    }
+    function stop() {
+      window.clearInterval(timer);
+      timer = undefined;
+      playBtn.setAttribute("aria-pressed", "false");
+      playLabel.textContent = current === last ? "Replay" : "Play";
+      app!.classList.remove("is-playing");
+    }
+    function play() {
+      if (current === last) go(0);
+      playBtn.setAttribute("aria-pressed", "true");
+      playLabel.textContent = "Pause";
+      app!.classList.add("is-playing");
+      timer = window.setInterval(() => {
+        go(current + 1);
+        if (current >= last) stop();
+      }, 3200);
+    }
+
+    playBtn.addEventListener("click", () => (timer ? stop() : play()));
+    $("[data-prev]").addEventListener("click", () => { stop(); go(current - 1); });
+    $("[data-next]").addEventListener("click", () => { stop(); go(current + 1); });
+    $("[data-today]").addEventListener("click", () => { stop(); go(data.todayIndex); });
+    $("[data-q-back]").addEventListener("click", () => { selectedPart = null; render(null); });
+    dots.forEach((d) => d.addEventListener("click", () => { stop(); go(Number(d.dataset.step)); }));
+    svgParts.forEach((p) => p.addEventListener("click", () => { stop(); selectPart(p.dataset.part!); }));
+    keyBtns.forEach((b) => b.addEventListener("click", () => { stop(); selectPart(b.dataset.key!); }));
+
+    app.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") { stop(); go(current + 1); e.preventDefault(); }
+      if (e.key === "ArrowLeft") { stop(); go(current - 1); e.preventDefault(); }
     });
 
-    function select(ids: string[], heading?: string) {
-      const set = new Set(ids);
-      site!.classList.toggle("has-selection", set.size > 0);
-      svgParts.forEach((p) => p.classList.toggle("is-active", set.has(p.dataset.part!)));
-      keyBtns.forEach((b) => b.setAttribute("aria-pressed", String(set.has(b.dataset.key!))));
-      if (ids.length === 1 && !heading) {
-        const d = info.get(ids[0]);
-        if (!d) return;
-        elWhen.textContent = d.when;
-        elName.textContent = d.name;
-        elBody.textContent = d.body;
-      } else if (ids.length) {
-        elWhen.textContent = "One step";
-        elName.textContent = heading ?? "";
-        elBody.textContent = ids.map((id) => info.get(id)?.name).filter(Boolean).join(" · ");
-      }
-    }
-
-    // On a phone the detail panel sits below the drawing, so bring it into
-    // view after a tap on the map. On a wide screen it is already beside it.
-    const detail = site.querySelector<HTMLElement>(".detail")!;
-    function reveal() {
-      const r = detail.getBoundingClientRect();
-      if (r.top > window.innerHeight * 0.75 || r.bottom < 0) {
-        detail.scrollIntoView({ behavior: "smooth", block: "center" });
-      }
-    }
-
-    svgParts.forEach((p) => p.addEventListener("click", () => { select([p.dataset.part!]); reveal(); }));
-    keyBtns.forEach((b) => b.addEventListener("click", () => select([b.dataset.key!])));
-
-    showBtns.forEach((b) =>
+    document.querySelectorAll<HTMLButtonElement>("[data-goto-step]").forEach((b) =>
       b.addEventListener("click", () => {
-        site!.dataset.show = b.dataset.showBtn!;
-        showBtns.forEach((o) => o.setAttribute("aria-checked", String(o === b)));
+        stop();
+        go(Number(b.dataset.gotoStep));
+        document.getElementById("map")?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+        app.focus({ preventScroll: true });
       }),
     );
 
-    document.querySelectorAll<HTMLButtonElement>("[data-show-parts]").forEach((b) =>
+    render(null);
+  }
+
+  /* ---------------- 03 THE RULE FILTERS ---------------- */
+  const filters = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-filter]"));
+  const whoFilters = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-who]"));
+  const ruleItems = Array.from(document.querySelectorAll<HTMLElement>("[data-rule]"));
+  const empty = document.querySelector<HTMLElement>("[data-rules-empty]");
+  let byStatus = "all";
+  let byWho = "all";
+  function applyRules() {
+    let shown = 0;
+    ruleItems.forEach((r) => {
+      const ok = (byStatus === "all" || r.dataset.rule === byStatus) && (byWho === "all" || r.dataset.ruleWho === byWho);
+      r.hidden = !ok;
+      if (ok) shown++;
+    });
+    if (empty) empty.hidden = shown > 0;
+  }
+  filters.forEach((f) =>
+    f.addEventListener("click", () => {
+      byStatus = f.dataset.filter!;
+      filters.forEach((o) => o.setAttribute("aria-pressed", String(o === f)));
+      applyRules();
+    }),
+  );
+  whoFilters.forEach((f) =>
+    f.addEventListener("click", () => {
+      byWho = f.dataset.who!;
+      whoFilters.forEach((o) => o.setAttribute("aria-pressed", String(o === f)));
+      applyRules();
+    }),
+  );
+
+  /* ---------------- 04 THE ESTIMATOR ---------------- */
+  const est = document.querySelector<HTMLElement>("[data-est]");
+  if (est) {
+    const E = data.estimate;
+    const choice = new Map<string, number>();
+    const off = new Set<string>();
+    let withEng = false;
+    const q = <T extends Element = HTMLElement>(sel: string) => est.querySelector<T>(sel)!;
+
+    const range = (it: Item): [number, number] => {
+      if (off.has(it.id)) return [0, 0];
+      if (it.choice) {
+        const c = it.choice[choice.get(it.id) ?? 0];
+        return [c.low, c.high];
+      }
+      return [it.low, it.high];
+    };
+
+    function update() {
+      let nowL = 0, nowH = 0, latL = 0, latH = 0, taxL = 0, taxH = 0;
+      E.items.forEach((it) => {
+        const [l, h] = range(it);
+        if (it.phase === "now") { nowL += l; nowH += h; } else { latL += l; latH += h; }
+        if (it.materials) { taxL += l * E.taxRate; taxH += h * E.taxRate; }
+        const el = est!.querySelector<HTMLElement>(`[data-range="${it.id}"]`)!;
+        el.textContent = off.has(it.id) ? "Not included" : l === h ? usd(l) : `${usd(l)} to ${usd(h)}`;
+        el.parentElement!.classList.toggle("is-off", off.has(it.id));
+      });
+      const low = nowL + latL, high = nowH + latH, mid = (low + high) / 2;
+      const engL = E.engineering.reduce((t, x) => t + x.low, 0);
+      const engH = E.engineering.reduce((t, x) => t + x.high, 0);
+
+      q("[data-o-low]").textContent = usd(low);
+      q("[data-o-high]").textContent = usd(high);
+      q("[data-o-mid]").textContent = usd(Math.round(mid / 100) * 100);
+      q("[data-o-now]").textContent = `${usd(nowL)} to ${usd(nowH)}`;
+      q("[data-o-later]").textContent = `${usd(latL)} to ${usd(latH)}`;
+      q("[data-o-tax]").textContent = `${usd(taxL)} to ${usd(taxH)}`;
+      q("[data-o-eng-row]").hidden = !withEng;
+      q("[data-o-all-row]").hidden = !withEng;
+      q("[data-o-eng]").textContent = `${usd(engL)} to ${usd(engH)}`;
+      q("[data-o-all]").textContent = `${usd(low + engL)} to ${usd(high + engH)}`;
+
+      const max = Math.max(30000, high * 1.1);
+      const pc = (n: number) => `${(n / max) * 100}%`;
+      const g = q("[data-g-range]");
+      g.style.left = pc(low);
+      g.style.width = pc(high - low);
+      q("[data-g-mid]").style.left = pc(mid);
+      q("[data-g-budget]").style.left = pc(E.budget);
+
+      const v = q("[data-o-verdict]");
+      if (high <= E.budget) {
+        v.textContent = `Inside the ${usd(E.budget)} budget, even at the high end.`;
+        v.dataset.tone = "good";
+      } else if (mid <= E.budget) {
+        v.textContent = `Inside the ${usd(E.budget)} budget at the middle of the range, and up to ${usd(high - E.budget)} over at the high end.`;
+        v.dataset.tone = "ok";
+      } else {
+        v.textContent = `Over the ${usd(E.budget)} budget by ${usd(mid - E.budget)} at the middle of the range.`;
+        v.dataset.tone = "over";
+      }
+    }
+
+    est.querySelectorAll<HTMLButtonElement>("[data-choice]").forEach((b) =>
       b.addEventListener("click", () => {
-        site!.dataset.show = "all";
-        showBtns.forEach((o) => o.setAttribute("aria-checked", String(o.dataset.showBtn === "all")));
-        select(b.dataset.showParts!.split(","), b.dataset.stepTitle);
-        document.getElementById("map")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        const id = b.dataset.choice!;
+        choice.set(id, Number(b.dataset.ci));
+        est.querySelectorAll<HTMLButtonElement>(`[data-choice="${id}"]`).forEach((o) => o.setAttribute("aria-checked", String(o === b)));
+        update();
       }),
     );
+    est.querySelectorAll<HTMLInputElement>("[data-opt]").forEach((c) =>
+      c.addEventListener("change", () => {
+        if (c.checked) off.delete(c.dataset.opt!);
+        else off.add(c.dataset.opt!);
+        update();
+      }),
+    );
+    q<HTMLInputElement>("[data-eng]").addEventListener("change", (e) => {
+      withEng = (e.target as HTMLInputElement).checked;
+      update();
+    });
+    update();
   }
 </script>
 
@@ -380,100 +707,245 @@ const stats = [
     color: var(--charcoal-700);
   }
 
-  /* ---------- 01 THE SITE ---------- */
-  .site { margin-block-start: clamp(2rem, 1.5rem + 1.5vw, 3rem); }
-  .site__toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-  .chip {
-    font: 500 0.9375rem/1 var(--font-body);
-    padding: 0.7rem 1.1rem;
-    border-radius: 999px;
-    border: 1px solid var(--forest-700);
-    background: transparent;
-    color: var(--forest-800);
-    cursor: pointer;
-  }
-  .chip[aria-checked="true"] { background: var(--forest-800); color: var(--parchment-50); }
-  .chip:focus-visible, .key__btn:focus-visible, .step__show:focus-visible {
+  button:focus-visible, .switch input:focus-visible + .switch__track, .check input:focus-visible {
     outline: 2px solid var(--hewn-600);
     outline-offset: 3px;
   }
 
-  .site__grid {
+  /* ---------- 01 THE APP ---------- */
+  .app {
+    margin-block-start: clamp(2rem, 1.5rem + 1.5vw, 3rem);
+    background: var(--parchment-100);
+    border-radius: 10px;
+    padding: clamp(0.75rem, 0.5rem + 1vw, 1.25rem);
+    box-shadow: 0 1px 0 var(--parchment-300), 0 18px 40px -28px rgb(0 0 0 / 0.35);
+    outline: none;
+  }
+
+  /* The player bar: transport controls, then the step track. */
+  .player {
     display: grid;
-    gap: clamp(1.5rem, 1rem + 2vw, 3rem);
-    margin-block-start: 1.25rem;
+    gap: 1rem;
+    align-items: center;
+    padding: 0.5rem 0.5rem 1.75rem;
   }
   @media (min-width: 56rem) {
-    .site__grid { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; }
-    .site__side { position: sticky; top: calc(var(--header-h, 5rem) + 1rem); }
+    .player { grid-template-columns: auto minmax(0, 1fr); gap: 2rem; }
   }
-
-  .site__figure {
-    margin: 0;
+  .player__controls { display: flex; align-items: center; gap: 0.4rem; }
+  .ctl {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
+    padding: 0 0.85rem;
+    border-radius: 999px;
+    border: 1px solid var(--forest-700);
     background: var(--parchment-50);
-    border-radius: 6px;
-    padding: 0.75rem;
+    color: var(--forest-800);
+    font: 600 0.9375rem/1 var(--font-body);
+    cursor: pointer;
+    transition: background 200ms ease, color 200ms ease, transform 120ms ease;
   }
-  .site__caption {
-    margin-block-start: 0.6rem;
-    font-size: 0.8125rem;
-    line-height: 1.45;
+  .ctl:hover { background: var(--forest-50); }
+  .ctl:active { transform: scale(0.96); }
+  .ctl--play { background: var(--forest-800); color: var(--parchment-50); padding-inline: 1.1rem; min-width: 6.5rem; }
+  .ctl--play:hover { background: var(--forest-900); }
+  .ctl--today { margin-inline-start: 0.35rem; border-color: var(--hewn-600); color: var(--hewn-800); }
+  .ctl--today:hover { background: var(--hewn-50); }
+  .ico-pause { display: none; }
+  .ctl--play[aria-pressed="true"] .ico-play { display: none; }
+  .ctl--play[aria-pressed="true"] .ico-pause { display: block; }
+
+  .scrub {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* The rail and its fill run through the middle of the dots. */
+  .scrub::before, .scrub__fill {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 5%;
+    height: 4px;
+    margin-top: -2px;
+    border-radius: 2px;
+  }
+  .scrub::before { right: 5%; background: var(--parchment-300); }
+  .scrub__fill { width: 0; background: var(--forest-700); transition: width 600ms cubic-bezier(0.25, 0.46, 0.45, 0.94); }
+  .scrub__item { position: relative; display: grid; place-items: center; z-index: 1; }
+  .scrub__dot {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    border: 2px solid var(--parchment-400);
+    background: var(--parchment-50);
     color: var(--charcoal-600);
+    font: 700 0.875rem/1 var(--font-body);
+    cursor: pointer;
+    transition: transform 200ms ease, box-shadow 200ms ease;
+  }
+  .scrub__dot:hover { transform: scale(1.1); }
+  .scrub__dot--done { border-color: var(--forest-800); background: var(--forest-800); color: var(--parchment-50); }
+  .scrub__dot--underway { border-color: var(--hewn-600); color: var(--hewn-800); background: var(--hewn-50); }
+  .scrub__dot--next { border-color: var(--forest-600); color: var(--forest-800); }
+  .scrub__dot.is-current {
+    transform: scale(1.25);
+    box-shadow: 0 0 0 4px var(--parchment-100), 0 0 0 6px var(--hewn-500);
+  }
+  .scrub__here {
+    position: absolute;
+    top: calc(100% + 0.45rem);
+    white-space: nowrap;
+    font: 600 0.6875rem/1 var(--font-body);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--hewn-700);
+  }
+  @media (max-width: 40rem) {
+    .scrub__dot { width: 1.75rem; height: 1.75rem; font-size: 0.75rem; }
+    .scrub__here { font-size: 0.5625rem; }
   }
 
-  .views { display: grid; gap: 1rem; }
-  @media (min-width: 34rem) {
-    .views { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); align-items: start; }
+  .site__grid {
+    display: grid;
+    gap: clamp(0.75rem, 0.5rem + 1vw, 1.25rem);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "entrance" "panel" "site" "key" "cap";
   }
+  @media (min-width: 56rem) {
+    .site__grid {
+      grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.75fr);
+      grid-template-rows: auto 1fr auto auto;
+      grid-template-areas:
+        "site entrance"
+        "site panel"
+        "key key"
+        "cap cap";
+      align-items: start;
+    }
+  }
+  .view--entrance { grid-area: entrance; }
+  .view--site { grid-area: site; }
+  .panel { grid-area: panel; }
+  .key { grid-area: key; }
+  .site__caption { grid-area: cap; }
+
+  .view { background: var(--parchment-50); border-radius: 8px; padding: 0.75rem; }
   .view__label {
-    margin-block-end: 0.4rem;
-    font: 600 0.75rem/1.2 var(--font-body);
+    margin-block-end: 0.5rem;
+    font: 600 0.8125rem/1.2 var(--font-body);
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--charcoal-600);
   }
-  .view :global(svg) { border-radius: 3px; }
+  .view :global(svg) { border-radius: 4px; }
   .view--entrance :global(svg) { outline: 2px dashed var(--hewn-600); outline-offset: -1px; }
 
-  /* Parts are clickable, and dim with the phase filter. They live in the
-     AccessPlan component, so these reach in with :global. */
-  .site :global(.part) { cursor: pointer; transition: opacity 260ms cubic-bezier(0.25, 0.46, 0.45, 0.94); }
-  .site[data-show="now"] :global(.part[data-phase="later"]),
-  .site[data-show="later"] :global(.part[data-phase="now"]) { opacity: 0.12; }
-  .site.has-selection :global(.part:not(.is-active)) { opacity: 0.35; }
-  .site[data-show="now"].has-selection :global(.part[data-phase="later"]:not(.is-active)),
-  .site[data-show="later"].has-selection :global(.part[data-phase="now"]:not(.is-active)) { opacity: 0.12; }
-  .site :global(.part.is-active) { opacity: 1; filter: drop-shadow(0 0 2px var(--hewn-500)) drop-shadow(0 0 1px var(--hewn-700)); }
+  /* Parts on the drawings. They live in AccessPlan, hence :global. */
+  .app :global(.part) {
+    cursor: pointer;
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: opacity 500ms ease;
+  }
+  .app :global(.part.is-future) { opacity: 0.2; }
+  /* The drive is the exception: its faint dashed line shows where it will
+     go, and the real one draws itself along that line when it is built. */
+  .app :global(.part[data-part="drive"].is-future) { opacity: 1; }
+  .app :global(.part .drive) { stroke-dasharray: 1; stroke-dashoffset: 0; transition: stroke-dashoffset 1600ms cubic-bezier(0.45, 0, 0.2, 1); }
+  .app :global(.part.is-future .drive) { stroke-dashoffset: 1; }
+  .app :global(.part.is-focus > :not(text)) { animation: glow 1.8s ease-in-out infinite; }
+  .app :global(.part.is-new) { animation: pop 700ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
 
-  .detail {
+  .app :global(.part[data-part="drive"].is-new),
+  .app :global(.part[data-part="easement"].is-new),
+  .app :global(.part[data-part="house"].is-new) { animation: none; }
+  @keyframes pop {
+    0% { opacity: 0; transform: scale(0.6); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  @keyframes glow {
+    0%, 100% { filter: drop-shadow(0 0 1px var(--hewn-500)) drop-shadow(0 0 1px var(--hewn-700)); }
+    50% { filter: drop-shadow(0 0 5px var(--hewn-400)) drop-shadow(0 0 1px var(--hewn-700)); }
+  }
+
+  /* The panel: the current step, or one part when a part is chosen. */
+  .panel {
+    position: relative;
+    overflow: hidden;
     background: var(--forest-950);
     color: var(--text-on-dark-body);
-    border-radius: 6px;
+    border-radius: 8px;
     padding: clamp(1.25rem, 1rem + 1vw, 1.75rem);
-    min-height: 12rem;
+    min-height: 14rem;
   }
-  .detail__when {
+  .panel.is-swap > div:not([hidden]):not(.panel__progress) { animation: swap 380ms ease both; }
+  @keyframes swap { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .panel__eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
     font: 500 var(--type-overline-size)/var(--type-overline-line) var(--font-body);
     letter-spacing: var(--type-overline-track);
     text-transform: uppercase;
     color: var(--hewn-300);
   }
-  .detail__name {
-    margin-block-start: 0.5rem;
+  .panel__title {
+    margin-block-start: 0.6rem;
     font-family: var(--font-display);
     font-weight: 700;
-    font-size: clamp(1.375rem, 1.2rem + 0.7vw, 1.75rem);
-    line-height: 1.2;
+    font-size: clamp(1.5rem, 1.25rem + 0.9vw, 2rem);
+    line-height: 1.18;
     color: var(--text-on-dark);
   }
-  .detail__body {
-    margin-block-start: 0.75rem;
-    font-size: 1rem;
-    line-height: 1.55;
-    color: var(--text-on-dark-body);
+  .panel__when { margin-block-start: 0.35rem; font-size: 0.875rem; color: var(--hewn-200); }
+  .panel__body { margin-block-start: 0.75rem; max-width: 42rem; font-size: 1rem; line-height: 1.55; color: var(--text-on-dark-body); }
+  .panel__parts { margin: 1rem 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .panel :global(.chip-part) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 999px;
+    border: 1px solid rgb(255 255 255 / 0.18);
+    background: rgb(255 255 255 / 0.06);
+    color: var(--text-on-dark);
+    font: 500 0.875rem/1.2 var(--font-body);
+    text-align: left;
+    cursor: pointer;
+    transition: background 200ms ease;
   }
+  .panel :global(.chip-part:hover) { background: rgb(255 255 255 / 0.14); }
+  .panel :global(.chip-part__dot) { width: 0.55rem; height: 0.55rem; border-radius: 50%; }
+  .panel :global(.chip-part__dot--on) { background: var(--hewn-400); }
+  .panel :global(.chip-part__dot--off) { border: 1.5px solid var(--hewn-300); }
+  .panel :global(.chip-part__tag) { font-size: 0.75rem; color: var(--hewn-200); }
+  .panel__back {
+    margin-block-start: 1rem;
+    padding: 0.55rem 0.9rem;
+    border-radius: 999px;
+    border: 1px solid var(--hewn-400);
+    background: transparent;
+    color: var(--hewn-200);
+    font: 600 0.875rem/1 var(--font-body);
+    cursor: pointer;
+  }
+  .panel__back:hover { background: rgb(255 255 255 / 0.08); }
+  .panel__progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgb(255 255 255 / 0.08); }
+  .panel__progress span { display: block; height: 100%; width: 0; background: var(--hewn-500); transition: width 600ms ease; }
+  .panel .pill--done { background: var(--forest-600); }
 
-  .key { margin: 1rem 0 0; padding: 0; list-style: none; display: grid; gap: 0.25rem; }
+  .key { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.25rem; }
+  @media (min-width: 40rem) { .key { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; } }
+  @media (min-width: 72rem) { .key { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   .key__btn {
     width: 100%;
     display: grid;
@@ -482,18 +954,25 @@ const stats = [
     gap: 0.75rem;
     padding: 0.6rem 0.75rem;
     border: 0;
-    border-radius: 4px;
+    border-radius: 6px;
     background: transparent;
     text-align: left;
     font: 400 0.9375rem/1.35 var(--font-body);
     color: var(--charcoal-800);
     cursor: pointer;
+    transition: background 200ms ease, opacity 300ms ease;
   }
-  .key__btn:hover { background: var(--parchment-100); }
-  .key__btn[aria-pressed="true"] { background: var(--parchment-50); box-shadow: inset 3px 0 0 var(--hewn-600); }
-  .site[data-show="now"] .key__btn[data-phase="later"],
-  .site[data-show="later"] .key__btn[data-phase="now"] { opacity: 0.45; }
-
+  .key__btn:hover { background: var(--parchment-50); }
+  .key__btn.is-future { opacity: 0.5; }
+  .key__btn.is-focus { background: var(--hewn-50); box-shadow: inset 3px 0 0 var(--hewn-500); }
+  .key__btn[aria-pressed="true"] { background: var(--parchment-50); box-shadow: inset 3px 0 0 var(--hewn-700); }
+  .key__state {
+    font: 500 0.6875rem/1 var(--font-body);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--charcoal-600);
+  }
   .key__swatch { width: 1.5rem; height: 1rem; border-radius: 2px; background: var(--stone-300); }
   .key__swatch--easement { background: var(--sage-300); }
   .key__swatch--ditch { background: var(--navy-400); height: 0.35rem; }
@@ -507,25 +986,10 @@ const stats = [
   .key__swatch--passing { background: var(--stone-400); }
   .key__swatch--house { background: var(--forest-800); }
 
-  .key__phase {
-    font: 500 0.75rem/1 var(--font-body);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    white-space: nowrap;
-    color: var(--charcoal-600);
-  }
-  .key__phase--now { color: var(--hewn-700); }
-  .key__phase--later { color: var(--navy-600); }
+  .site__caption { padding-inline: 0.25rem; font-size: 0.8125rem; line-height: 1.45; color: var(--charcoal-600); }
 
   /* ---------- 02 THE SEQUENCE ---------- */
-  .steps {
-    margin: clamp(2rem, 1.5rem + 1.5vw, 3rem) 0 0;
-    padding: 0;
-    list-style: none;
-    display: grid;
-    gap: 0;
-    max-width: 52rem;
-  }
+  .steps { margin: clamp(2rem, 1.5rem + 1.5vw, 3rem) 0 0; padding: 0; list-style: none; display: grid; max-width: 52rem; }
   .step {
     display: grid;
     grid-template-columns: 3.25rem minmax(0, 1fr);
@@ -557,13 +1021,16 @@ const stats = [
     border: 2px solid var(--parchment-400);
     color: var(--charcoal-600);
     background: var(--parchment-50);
+    transition: box-shadow 300ms ease;
   }
   .step--done .step__n { background: var(--forest-800); border-color: var(--forest-800); color: var(--parchment-50); }
   .step--underway .step__n { border-color: var(--hewn-600); color: var(--hewn-800); background: var(--hewn-50); }
   .step--next .step__n { border-color: var(--forest-700); color: var(--forest-800); }
+  .step.is-current .step__n { box-shadow: 0 0 0 4px var(--parchment-50), 0 0 0 6px var(--hewn-500); }
   .step__body { padding-block-start: 0.35rem; }
   .step__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
   .step__when { font-size: 0.875rem; color: var(--charcoal-600); }
+  .step__here { font: 600 0.6875rem/1 var(--font-body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--hewn-700); }
   .step__title {
     margin-block-start: 0.45rem;
     font-family: var(--font-display);
@@ -602,13 +1069,46 @@ const stats = [
   .pill--later { background: var(--parchment-300); color: var(--charcoal-700); }
 
   /* ---------- 03 THE RULES ---------- */
-  .tally { margin: clamp(2rem, 1.5rem + 1.5vw, 2.5rem) 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; }
-  .tally__item { display: flex; align-items: baseline; gap: 0.5rem; }
-  .tally__n { font: 700 2rem/1 var(--font-display); color: var(--forest-900); }
-  .tally__item--ask .tally__n { color: var(--hewn-700); }
-  .tally__label { font-size: 0.9375rem; color: var(--charcoal-700); }
+  .filters { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block-start: clamp(2rem, 1.5rem + 1.5vw, 2.5rem); }
+  .filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.95rem 0.4rem 0.4rem;
+    border-radius: 999px;
+    border: 1px solid var(--parchment-400);
+    background: var(--parchment-50);
+    color: var(--charcoal-800);
+    font: 500 0.9375rem/1 var(--font-body);
+    cursor: pointer;
+    transition: background 200ms ease, border-color 200ms ease;
+  }
+  .filter__n {
+    display: grid;
+    place-items: center;
+    min-width: 1.75rem;
+    height: 1.75rem;
+    padding: 0 0.4rem;
+    border-radius: 999px;
+    background: var(--parchment-200);
+    color: var(--charcoal-800);
+    font: 700 0.875rem/1 var(--font-body);
+  }
+  .filter--ask .filter__n { background: var(--hewn-200); color: var(--hewn-900); }
+  .filter--confirm .filter__n { background: var(--navy-100); color: var(--navy-900); }
+  .filter--planned .filter__n { background: var(--sage-100); color: var(--sage-900); }
+  .filter--meets .filter__n { background: var(--forest-100); color: var(--forest-900); }
+  .filter[aria-pressed="true"] { border-color: var(--forest-800); background: var(--forest-800); color: var(--parchment-50); }
+
+  .filters--who { margin-block-start: 0.75rem; }
+  .filter--who { padding: 0.55rem 0.9rem; font-size: 0.875rem; }
+  .filter__count { font-weight: 700; color: var(--charcoal-600); }
+  .filter--who[aria-pressed="true"] .filter__count { color: var(--hewn-200); }
+  .rules__empty { margin-block-start: 1.5rem; color: var(--charcoal-600); }
+  .rules__empty[hidden] { display: none; }
 
   .rules { margin: 1.5rem 0 0; padding: 0; list-style: none; display: grid; gap: 0.75rem; }
+  .rules [hidden] { display: none !important; }
   @media (min-width: 56rem) { .rules { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .rule {
     display: grid;
@@ -618,12 +1118,14 @@ const stats = [
     border-radius: 6px;
     padding: 1.1rem 1.25rem;
     border-inline-start: 4px solid var(--parchment-400);
+    animation: swap 300ms ease both;
   }
   .rule--ask { border-inline-start-color: var(--hewn-600); }
   .rule--confirm { border-inline-start-color: var(--navy-400); }
   .rule--planned { border-inline-start-color: var(--sage-500); }
   .rule--meets { border-inline-start-color: var(--forest-700); }
-  .rule .badge { justify-self: start; }
+  .rule__top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+  .rule__who { font: 500 0.75rem/1.2 var(--font-body); letter-spacing: 0.04em; text-transform: uppercase; color: var(--charcoal-600); }
   .badge--ask { background: var(--hewn-200); color: var(--hewn-900); }
   .badge--confirm { background: var(--navy-100); color: var(--navy-900); }
   .badge--planned { background: var(--sage-100); color: var(--sage-900); }
@@ -632,33 +1134,96 @@ const stats = [
   .rule__plan { margin-block-start: 0.35rem; font-size: 0.9375rem; line-height: 1.5; color: var(--charcoal-700); }
   .rule__tag { font-weight: 600; color: var(--charcoal-800); }
   .rule__source { margin-block-start: 0.45rem; font-size: 0.8125rem; color: var(--charcoal-600); }
+  .rule__source a { color: var(--forest-800); text-decoration: underline; text-decoration-color: var(--hewn-400); text-underline-offset: 0.2em; }
+  .rule__source a:hover { color: var(--hewn-700); }
 
-  /* ---------- 04 THE COST ---------- */
-  .cost { margin-block-start: clamp(2rem, 1.5rem + 1.5vw, 3rem); }
-  .cost__chart { --label-w: clamp(8rem, 6rem + 8vw, 13rem); --value-w: 11.5rem; }
-  .axis, .bars { margin-inline-start: var(--label-w); margin-inline-end: var(--value-w); position: relative; }
-  .axis { height: 1.25rem; border-bottom: 1px solid var(--parchment-400); }
-  .axis__tick { position: absolute; bottom: 0.3rem; transform: translateX(-50%); font-size: 0.75rem; color: var(--charcoal-600); }
-  .bars { display: grid; gap: 0.9rem; padding-block: 1.25rem 2rem; }
-  .bar { display: grid; grid-template-columns: var(--label-w) minmax(0, 1fr) var(--value-w); margin-inline: calc(var(--label-w) * -1) calc(var(--value-w) * -1); align-items: center; }
-  .bar__label { padding-inline-end: 1rem; font-size: 0.9375rem; line-height: 1.3; color: var(--charcoal-800); }
-  .bar--total .bar__label { font-weight: 600; color: var(--forest-900); }
-  .bar__track { position: relative; height: 1.1rem; background: repeating-linear-gradient(90deg, var(--parchment-200) 0 1px, transparent 1px calc(100% / 6)); }
-  .bar__range { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--forest-500); }
-  .bar--total .bar__range { background: var(--forest-800); }
-  .bar--compare .bar__range { background: var(--stone-400); }
-  .bar__value { padding-inline-start: 1rem; font-size: 0.875rem; color: var(--charcoal-700); font-variant-numeric: tabular-nums; }
-  .budget-line { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--hewn-600); z-index: 1; }
-  .budget-line__label { position: absolute; bottom: -1.5rem; left: 0.35rem; white-space: nowrap; font: 600 0.75rem/1 var(--font-body); color: var(--hewn-800); }
-
-  @media (max-width: 40rem) {
-    .cost__chart { --label-w: 0rem; --value-w: 0rem; }
-    .bar { grid-template-columns: minmax(0, 1fr); margin-inline: 0; gap: 0.3rem; }
-    .bar__label, .bar__value { padding: 0; }
-    .bar__value { order: 3; }
+  /* ---------- 04 THE ESTIMATOR ---------- */
+  .est {
+    display: grid;
+    gap: clamp(1.5rem, 1rem + 2vw, 2.5rem);
+    margin-block-start: clamp(2rem, 1.5rem + 1.5vw, 3rem);
   }
+  @media (min-width: 56rem) {
+    .est { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; }
+    .est__sum { position: sticky; top: calc(var(--header-h, 5rem) + 1rem); }
+  }
+  .est__group { margin: 0 0 1.5rem; padding: 0; border: 0; }
+  .est__h { padding: 0; font-family: var(--font-display); font-weight: 700; font-size: 1.375rem; color: var(--forest-900); }
+  .est__list { margin: 0.5rem 0 0; padding: 0; list-style: none; }
+  .est__row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding-block: 0.75rem;
+    border-bottom: 1px solid var(--parchment-300);
+    transition: opacity 250ms ease;
+  }
+  .est__row.is-off { opacity: 0.5; }
+  .est__label { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; font-size: 1rem; color: var(--charcoal-800); }
+  .est__tag {
+    font: 600 0.6875rem/1 var(--font-body);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 0.3rem 0.5rem;
+    border-radius: 999px;
+    background: var(--sage-100);
+    color: var(--sage-900);
+  }
+  .est__range { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--charcoal-800); }
 
-  .cost__cols { display: grid; gap: 2rem; margin-block-start: 2.5rem; }
+  .seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--parchment-200); }
+  .seg__btn {
+    padding: 0.4rem 0.75rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--charcoal-700);
+    font: 500 0.8125rem/1 var(--font-body);
+    cursor: pointer;
+  }
+  .seg__btn[aria-checked="true"] { background: var(--forest-800); color: var(--parchment-50); }
+
+  .check { display: inline-flex; align-items: center; gap: 0.6rem; cursor: pointer; }
+  .check input { width: 1.1rem; height: 1.1rem; accent-color: var(--forest-800); }
+
+  .switch { position: relative; display: flex; align-items: flex-start; gap: 0.75rem; margin-block-start: 0.5rem; font-size: 0.9375rem; line-height: 1.45; color: var(--charcoal-700); cursor: pointer; }
+  .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .switch__track { flex: none; position: relative; width: 2.75rem; height: 1.5rem; border-radius: 999px; background: var(--parchment-400); transition: background 200ms ease; }
+  .switch__knob { position: absolute; top: 3px; left: 3px; width: calc(1.5rem - 6px); height: calc(1.5rem - 6px); border-radius: 50%; background: var(--parchment-50); transition: transform 200ms ease; }
+  .switch input:checked + .switch__track { background: var(--forest-700); }
+  .switch input:checked + .switch__track .switch__knob { transform: translateX(1.25rem); }
+
+  .est__sum {
+    background: var(--forest-950);
+    color: var(--text-on-dark-body);
+    border-radius: 10px;
+    padding: clamp(1.25rem, 1rem + 1vw, 2rem);
+  }
+  .est__k { font: 500 var(--type-overline-size)/var(--type-overline-line) var(--font-body); letter-spacing: var(--type-overline-track); text-transform: uppercase; color: var(--hewn-300); }
+  .est__big { margin-block-start: 0.5rem; font: 700 clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem)/1.1 var(--font-display); color: var(--text-on-dark); font-variant-numeric: tabular-nums; }
+  .est__to { font: 400 1rem/1 var(--font-body); color: var(--hewn-200); }
+  .est__mid { margin-block-start: 0.4rem; color: var(--hewn-200); }
+  .est__mid strong { color: var(--text-on-dark); }
+
+  .gauge { position: relative; height: 0.85rem; margin: 2.5rem 0 0.75rem; border-radius: 999px; background: rgb(255 255 255 / 0.1); }
+  .gauge__range { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: var(--forest-500); transition: left 400ms ease, width 400ms ease; }
+  .gauge__mid { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--parchment-50); transition: left 400ms ease; }
+  .gauge__budget { position: absolute; top: -0.6rem; bottom: -0.6rem; width: 0; border-left: 2px dashed var(--hewn-400); transition: left 400ms ease; }
+  .gauge__budget span { position: absolute; bottom: calc(100% + 0.3rem); left: 0; transform: translateX(-50%); white-space: nowrap; font: 600 0.75rem/1 var(--font-body); color: var(--hewn-200); }
+  .est__verdict { margin-block-start: 1.1rem; font-size: 0.9375rem; line-height: 1.45; }
+  .est__verdict[data-tone="good"] { color: var(--sage-200); }
+  .est__verdict[data-tone="ok"] { color: var(--hewn-200); }
+  .est__verdict[data-tone="over"] { color: var(--hewn-300); font-weight: 600; }
+
+  .est__dl { margin: 1.25rem 0 0; }
+  .est__dl > div { display: flex; justify-content: space-between; gap: 1rem; padding-block: 0.6rem; border-top: 1px solid rgb(255 255 255 / 0.1); }
+  .est__dl dt { color: var(--text-on-dark-body); }
+  .est__dl dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text-on-dark); }
+  .est__dl [hidden] { display: none !important; }
+  .est__all dt, .est__all dd { font-weight: 700; color: var(--text-on-dark); }
+
+  .cost__cols { display: grid; gap: 2rem; margin-block-start: 3rem; }
   @media (min-width: 56rem) { .cost__cols { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3.5rem; } }
   .cost__h { font-family: var(--font-display); font-weight: 700; font-size: 1.375rem; color: var(--forest-900); }
   .ledger { margin: 0.75rem 0 0; }
@@ -668,9 +1233,13 @@ const stats = [
   .ledger__row--total dt, .ledger__row--total dd { font-weight: 700; color: var(--forest-900); }
   .ledger__row--aside dt, .ledger__row--aside dd { color: var(--charcoal-600); }
   .ledger__what { display: block; margin-block-start: 0.2rem; font-size: 0.875rem; line-height: 1.45; color: var(--charcoal-600); font-weight: 400; }
-  .cost__note { margin-block-start: 1.75rem; max-width: 46rem; font-size: 0.9375rem; line-height: 1.55; color: var(--charcoal-700); }
+
+  @media (max-width: 40rem) {
+    .est__row { flex-direction: column; align-items: flex-start; gap: 0.4rem; }
+  }
 
   @media (prefers-reduced-motion: reduce) {
-    .site :global(.part) { transition: none; }
+    .app :global(.part), .app :global(.part .drive), .scrub__fill, .gauge__range, .gauge__mid, .gauge__budget, .panel__progress span { transition: none; }
+    .app :global(.part.is-focus > *), .app :global(.part.is-new), .panel.is-swap > div, .rule { animation: none; }
   }
 </style>

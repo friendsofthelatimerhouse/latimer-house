@@ -61,7 +61,8 @@ const descId = `plan-${view}-desc`;
   )}
 
   <g class="part" data-part="drive" data-phase="later">
-    <path class="drive" d="M290 582 L290 380 C290 330 285 300 270 255 L257 184" />
+    <path class="drive-ghost" d="M290 582 L290 380 C290 330 285 300 270 255 L257 184" />
+    <path class="drive" pathLength="1" d="M290 582 L290 380 C290 330 285 300 270 255 L257 184" />
     {!site && <text class="lbl lbl--sm" x="298" y="570">Old driveway, gravel later</text>}
   </g>
 
@@ -174,6 +175,8 @@ const descId = `plan-${view}-desc`;
   .parcel { fill: var(--parchment-100); stroke: var(--forest-800); stroke-width: 1.5; stroke-dasharray: 6 3; }
   .house { fill: var(--forest-800); }
   .drive { fill: none; stroke: var(--stone-400); stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
+  /* Where the drive will go, drawn faintly until it is built. */
+  .drive-ghost { fill: none; stroke: var(--stone-400); stroke-width: 11; stroke-opacity: 0.35; stroke-dasharray: 6 6; }
   .passing { fill: var(--stone-400); }
   .ditch { fill: none; stroke: var(--navy-400); stroke-width: 6; stroke-linecap: round; }
   .silt { stroke: var(--hewn-800); stroke-width: 2; stroke-dasharray: 3 2; }
@@ -208,6 +211,11 @@ const descId = `plan-${view}-desc`;
   .plan--site .lbl { font-size: 17px; stroke-width: 4px; }
   .plan--site .lbl--n { font-size: 11px; stroke-width: 3px; }
   .lbl--sm { font-size: 4.6px; stroke-width: 1.4px; }
+  /* The close up is drawn several times larger on a wide screen, so its
+     labels come down to keep them near 16px. */
+  @media (min-width: 56rem) {
+    .lbl--sm { font-size: 3.4px; stroke-width: 1px; }
+  }
   .lbl--strong { font-weight: 600; fill: var(--forest-900); }
   .lbl--quiet { fill: var(--charcoal-600); }
   .lbl--road { fill: var(--parchment-50); stroke: var(--charcoal-500); font-weight: 600; }
