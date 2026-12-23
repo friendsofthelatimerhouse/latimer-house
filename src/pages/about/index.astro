@@ -27,12 +27,19 @@ const stats = [
   { figure: "2026", label: "When the house changed hands" },
 ] as const;
 
-/** Officers first, then the line about the board itself, as on the canvas. */
+/**
+ * Officers first, then the other board members by surname, then the line
+ * about the board itself, as on the canvas. David Klein, Jeremy Mansfield
+ * and Chrissi Miller added 23 December 2026.
+ */
 const board = [
   { name: "Jim Latimer", role: "President. A direct descendant of Colonel Jonathan Latimer." },
   { name: "Diane Stinson", role: "Vice President. A direct descendant of Colonel Jonathan Latimer." },
   { name: "Mike McClard", role: "Secretary. A lifelong neighbor of William and Martha Brown." },
   { name: "Cindy McClard", role: "Treasurer. A lifelong neighbor of William and Martha Brown." },
+  { name: "David Klein", role: "Board member." },
+  { name: "Jeremy Mansfield", role: "Board member." },
+  { name: "Chrissi Miller", role: "Board member." },
   { name: "Unpaid", role: "Every seat on the board, and no staff." },
 ] as const;
 
@@ -171,7 +178,7 @@ const historian = {
 
       <ul class="board" role="list">
         {board.map((m, i) => (
-          <li class="board__seat" data-aos="fade-up" data-aos-delay={(i % 5) * 60}>
+          <li class="board__seat" data-aos="fade-up" data-aos-delay={(i % 4) * 60}>
             <span class="board__rule" aria-hidden="true"></span>
             <p class="board__name">{m.name}</p>
             <p class="board__role">{m.role}</p>
@@ -352,9 +359,11 @@ const historian = {
   .pull--invert .pull__attr { color: var(--hewn-400); }
 
   /* ---------- THE BOARD ----------
-     Five across at 221 on the canvas, wrapping at tablet and stacking on a
-     phone. The fifth seat is not a person: it is the line about the board
-     itself, which is why it reads UNPAID. */
+     Five across at 221 on the canvas; four across since the board grew to
+     seven (23 December 2026), so the eight seats sit in two even rows,
+     wrapping at tablet and stacking on a phone. The last seat is not a
+     person: it is the line about the board itself, which is why it reads
+     UNPAID. */
   .board {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -364,7 +373,7 @@ const historian = {
     list-style: none;
   }
   @media (min-width: 34rem) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (min-width: 68rem) { .board { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2rem; } }
+  @media (min-width: 68rem) { .board { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.5rem 2rem; } }
 
   /* ---------- WORKING WITH THE BOARD ----------
      Canvas: 64 below the row, a 64 by 2 rule, then title, name and
