@@ -17,11 +17,12 @@ import Base from "../../layouts/Base.astro";
 import PageHero from "../../components/PageHero.astro";
 import GiveBand from "../../components/GiveBand.astro";
 import NewsletterBand from "../../components/NewsletterBand.astro";
-import { org, give, membership } from "../../site.config";
+import { org, give, membership, mailingLine, onlineGiving } from "../../site.config";
 
-/* Same guard the Give page uses. Until the tiered button exists, the join
-   button does not pretend to work. */
-const memberLive = Boolean(membership.paypalHostedButtonId);
+/* Same guard the Give page uses: the switch in site.config.ts AND a button.
+   With the switch off, there is no join button at all, only how to join by
+   check, and the checkout footnote is hidden. */
+const memberLive = onlineGiving && Boolean(membership.paypalHostedButtonId);
 
 const stats = [
   { figure: "Workdays", label: "On the house itself" },
@@ -155,16 +156,11 @@ const tiers = [
               {membership.label}
             </a>
           ) : (
-            <>
-              <span class="btn btn--join is-disabled" aria-disabled="true">
-                {membership.label}
-              </span>
-              <span class="mem__note">
-                Joining online opens shortly. A check with membership in the
-                memo reaches us today, at {" "}
-                <a href={give.href}>the address on the Give page</a>.
-              </span>
-            </>
+            <span class="mem__note mem__note--check">
+              Join by check for now. Make it payable to {org.legalName}, write
+              membership and the tier in the memo, and mail it to {mailingLine}.
+              Online joining is paused while we move it to a new provider.
+            </span>
           )}
         </p>
         {/* PayPal shows three amounts and an Other box, not four. Without
@@ -186,11 +182,11 @@ const tiers = [
             It says "or leave it" on purpose. A single year is a real
             membership under the terms above, not a mistake, and the sentence
             should not read as though one option is the right one. */}
-        <p class="mem__fine">
+        {memberLive && <p class="mem__fine">
           The first three membership amounts are buttons at checkout.
           Benefactor is entered as a custom amount. Check Yearly there to renew
           on its own, or leave it and be a member for the one year.
-        </p>
+        </p>}
       </div>
     </div>
   </section>
@@ -224,6 +220,21 @@ const tiers = [
     font-size: 12.5px;
     line-height: 1.5;
     color: color-mix(in srgb, var(--parchment-300) 88%, transparent);
+  }
+  /* With online joining off, the note IS the ask, so it reads at body
+     size rather than as housekeeping. */
+  .mem__note--check {
+    max-width: 34rem;
+    margin-inline: auto;
+    margin-block-start: 0;
+    text-align: center;
+    font-size: clamp(1rem, 0.95rem + 0.25vw, 1.0625rem);
+    line-height: 1.56;
+    color: var(--text-on-dark-body);
+  }
+  /* The tiers stack flush left on a phone, so the note does too. */
+  @media (max-width: 47.99rem) {
+    .mem__note--check { margin-inline: 0; text-align: left; }
   }
   .mem__note a {
     color: inherit;

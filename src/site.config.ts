@@ -191,6 +191,25 @@ export const tabBar = [
 ] as const;
 
 /**
+ * THE ONLINE GIVING SWITCH. One line. False means the site takes gifts and
+ * memberships by check only: no online buttons, no disabled buttons, no
+ * links to a payment provider anywhere. True puts the buttons back.
+ *
+ * Off since 23 December 2026. PayPal permanently deactivated the
+ * organization's account on 22 December 2026 ("information used to create
+ * this account that we cannot verify"), which took the gift button, the
+ * membership button and PayPal Giving Fund with it. The hosted button IDs
+ * below are kept as a record of how it was set up; they no longer work.
+ * The Board is appealing to PayPal and setting up Stripe. When a new
+ * provider is live, point give and membership at it and set this true.
+ * See "PayPal deactivated" in the project's Open Actions.
+ *
+ * The public copy says online giving is paused while we move to a new
+ * provider. It does not name PayPal or say why, and it should not.
+ */
+export const onlineGiving = false;
+
+/**
  * Membership. A different thing from a gift and a different PayPal object,
  * so it gets its own destination rather than sharing the Give page's.
  *

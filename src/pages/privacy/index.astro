@@ -27,9 +27,9 @@
  */
 import Base from "../../layouts/Base.astro";
 import PageHero from "../../components/PageHero.astro";
-import { org, give, mailingLine, mapUrl } from "../../site.config";
+import { org, give, mailingLine, mapUrl, onlineGiving } from "../../site.config";
 
-const UPDATED = "14 September 2026";
+const UPDATED = "23 December 2026";
 
 /* Built here rather than inline. Astro collapses the newlines between JSX
    expressions, so an address assembled across several lines needs {" "} to
@@ -97,20 +97,30 @@ const houseLine = `${org.streetAddress}, ${org.addressLocality}, ${org.addressRe
 
       <div class="column">
         <p class="eyebrow">03 &middot; Giving</p>
-        <h2 class="sec__headline">We never see your card.</h2>
-        <p class="sec__body">
-          Gifts are handled by PayPal. Your card or account details are entered
-          on their systems and never touch ours. What comes back to us is what we
-          need to thank you and to write your receipt: a name, an email address,
-          a postal address where one is given, and the amount.
-        </p>
+        <h2 class="sec__headline">{onlineGiving ? "We never see your card." : "Your gift stays private."}</h2>
+        {onlineGiving ? (
+          <p class="sec__body">
+            Gifts are handled by PayPal. Your card or account details are entered
+            on their systems and never touch ours. What comes back to us is what we
+            need to thank you and to write your receipt: a name, an email address,
+            a postal address where one is given, and the amount.
+          </p>
+        ) : (
+          <p class="sec__body">
+            For now, gifts come by check. We keep what we need to thank you and
+            to write your receipt: a name, a postal address, an email address
+            where one is given, and the amount. Online giving is paused while we
+            move it to a new provider, and when it returns your card details will
+            be entered on that provider's systems and never touch ours.
+          </p>
+        )}
         <p class="sec__body">
           Donor names and contact details are never published, sold, traded or
           shared without written permission. If you would rather give without
           appearing anywhere at all, say so and that is how it will be.
         </p>
         <p class="sec__body">
-          The same applies to a gift by check. <a class="sec__link" href={give.href}>How
+          The same applies however you give. <a class="sec__link" href={give.href}>How
           to give</a> sets out every route.
         </p>
       </div>

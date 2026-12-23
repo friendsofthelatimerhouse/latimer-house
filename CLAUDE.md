@@ -68,6 +68,11 @@ npm run dev      # http://localhost:4321, or the next free port
   - `prelaunch`: false. True would noindex the whole site.
   - `showVisit`: false. The Visit page builds but stays unlinked until the
     house is open to visitors.
+  - `onlineGiving`: false since 23 December 2026, when PayPal deactivated
+    the organization's account. Give and Get Involved take gifts and
+    memberships by check only, with no payment links anywhere. Set it true
+    only once a new provider (Stripe is planned) is live and `give` and
+    `membership` point at it. Public copy never names PayPal or says why.
 - `src/layouts/Base.astro`: head, meta, canonical, Open Graph, and the
   structured data graph (WebSite, the house as LandmarksOrHistoricalBuildings,
   the NGO). Pages that should never be in search pass `noindex`.

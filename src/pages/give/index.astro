@@ -24,9 +24,15 @@ import Base from "../../layouts/Base.astro";
 import PageHero from "../../components/PageHero.astro";
 import GiveBand from "../../components/GiveBand.astro";
 import NewsletterBand from "../../components/NewsletterBand.astro";
-import { org, give, membership, mailing, mailingLine } from "../../site.config";
+import { org, give, membership, mailing, mailingLine, onlineGiving } from "../../site.config";
 
-const live = Boolean(give.paypalHostedButtonId);
+/* Online only when the switch in site.config.ts is on AND a button exists.
+   With the switch off (since 23 December 2026) the page is check only:
+   section 01 swaps its cards, and every other head row button becomes
+   "Give by check" pointing back at section 01. No disabled buttons. */
+const live = onlineGiving && Boolean(give.paypalHostedButtonId);
+
+const checkLine = `Made payable to ${org.legalName}, and mailed to ${mailing.streetAddress}, ${mailing.addressLocality}, Tennessee ${mailing.postalCode}. That is our mailing address, not the house.`;
 
 const stats = [
   { figure: "501(c)(3)", label: "Gifts are deductible" },
@@ -43,11 +49,13 @@ const sections = [
     n: "01",
     eyebrow: "Ways to give",
     heading: "How to give.",
-    lead: "Four ways in, and all of them land in the same account. If you would rather join as a member, that lives on Get Involved.",
+    lead: live
+      ? "Four ways in, and all of them land in the same account. If you would rather join as a member, that lives on Get Involved."
+      : "For now, by check. Online giving is paused while we move it to a new provider. If you would rather join as a member, that lives on Get Involved.",
     tone: "light",
     button: true,
     pointer: true,
-    cards: [
+    cards: live ? [
       /* The only two cards that carry an action, and both point at the same
          place, because both describe the same route. A reader deep in a card
          should not have to scroll back up to the section button to act on
@@ -58,11 +66,17 @@ const sections = [
       /* Post goes to the P.O. Box, NOT to the house. The canvas had the
          house address here, which would have sent checks to a building
          nobody collects mail at. */
-      { title: "By check", body: `Made payable to ${org.legalName}, and mailed to ${mailing.streetAddress}, ${mailing.addressLocality}, Tennessee ${mailing.postalCode}. That is our mailing address, not the house.` },
+      { title: "By check", body: checkLine },
       /* Titled for both cadences now. "Month by month" named only half of
          what the button offers and read as a monthly subscription, which is
          not what somebody choosing yearly is signing up for. */
       { title: "A standing gift", body: "A standing gift of any size is the steadiest kind of help there is, because it lets us plan the work more than one season ahead. Monthly or once a year, and there is a box to check for it when you give.", action: "Set one up" },
+    ] : [
+      /* Check only. Four cards so the two column grid stays even. */
+      { title: "By check", body: `${checkLine} Every check is acknowledged in writing.` },
+      { title: "Online, soon", body: "Online giving is paused while we move it to a new provider. It will be back shortly, and this page will say so the day it is." },
+      { title: "A standing gift", body: "A standing gift of any size is the steadiest kind of help there is, because it lets us plan the work more than one season ahead. For now, a check each month or each year does it. Write \"standing gift\" in the memo so we know to plan on it." },
+      { title: "In memory or in honor", body: "A gift can be made in memory or in honor of someone. Say so in the memo or a note, and tell us who should hear of it, and we will let them know." },
     ],
   },
   {
@@ -126,7 +140,9 @@ const sections = [
 
 <Base
   title="Give"
-  description="What you give pays for the restoration, for keeping the house and the park, and for the plain costs of running the organization that does the work. Four ways to give, and everything a donor is entitled to know."
+  description={live
+    ? "What you give pays for the restoration, for keeping the house and the park, and for the plain costs of running the organization that does the work. Four ways to give, and everything a donor is entitled to know."
+    : "What you give pays for the restoration, for keeping the house and the park, and for the plain costs of running the organization that does the work. How to give by check, and everything a donor is entitled to know."}
 >
   <PageHero
     crumbs={[{ label: "Give" }]}
@@ -143,7 +159,7 @@ const sections = [
     scrim={[0.94, 0.86, 0.72]}
   />
   {sections.map((s, i) => (
-    <section class:list={["band", `band--${s.tone}`, s.tone === "dark" && "band--forest", i === 0 && "torn-top"]}>
+    <section id={i === 0 ? "ways-to-give" : undefined} class:list={["band", `band--${s.tone}`, s.tone === "dark" && "band--forest", i === 0 && "torn-top"]}>
       <div class="container">
         <div class="head">
           <div class="head__copy" data-aos="fade-up">
@@ -152,7 +168,7 @@ const sections = [
             <p class="sec__lead">{s.lead}</p>
           </div>
 
-          {s.button && (
+          {s.button && (live || i > 0) && (
             <p class="head__action" data-aos="fade-up" data-aos-delay="200">
               {live ? (
                 <a class="btn btn--primary" href={give.paypalUrl} target="_blank" rel="noopener">
@@ -160,13 +176,10 @@ const sections = [
                   <span class="btn__arrow" aria-hidden="true">&rarr;</span>
                 </a>
               ) : (
-                <>
-                  <span class="btn btn--primary is-disabled" aria-disabled="true">
-                    Make a gift
-                    <span class="btn__arrow" aria-hidden="true">&rarr;</span>
-                  </span>
-                  <span class="head__note">Online giving opens shortly. A check reaches us today.</span>
-                </>
+                <a class="btn btn--primary" href="#ways-to-give">
+                  Give by check
+                  <span class="btn__arrow" aria-hidden="true">&rarr;</span>
+                </a>
               )}
             </p>
           )}
