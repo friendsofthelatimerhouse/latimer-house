@@ -195,105 +195,79 @@ export const tabBar = [
  * memberships by check only: no online buttons, no disabled buttons, no
  * links to a payment provider anywhere. True puts the buttons back.
  *
- * Off since 23 December 2026. PayPal permanently deactivated the
- * organization's account on 22 December 2026 ("information used to create
- * this account that we cannot verify"), which took the gift button, the
- * membership button and PayPal Giving Fund with it. The hosted button IDs
- * below are kept as a record of how it was set up; they no longer work.
- * The Board is appealing to PayPal and setting up Stripe. When a new
- * provider is live, point give and membership at it and set this true.
- * See "PayPal deactivated" in the project's Open Actions.
+ * History. PayPal permanently deactivated the organization's account on
+ * 22 December 2026 ("information used to create this account that we
+ * cannot verify"), and the site went check only on 23 December. The same
+ * day the organization opened a Stripe account (acct_1UpwrAFCIJR6NqVg,
+ * login latimerhouse@protonmail.com, payouts to the Friends' checking
+ * account) and this went back on, pointed at the Stripe Payment Links
+ * below. See "PayPal deactivated" and the Stripe notes in Open Actions.
  *
- * The public copy says online giving is paused while we move to a new
- * provider. It does not name PayPal or say why, and it should not.
+ * If it ever has to go off again, the public copy says online giving is
+ * paused while we move to a new provider. It does not name a provider or
+ * say why, and it should not.
  */
-export const onlineGiving = false;
+export const onlineGiving = true;
 
 /**
- * Membership. A different thing from a gift and a different PayPal object,
- * so it gets its own destination rather than sharing the Give page's.
+ * Membership. A different thing from a gift, so it gets its own
+ * destination rather than sharing the Give page's.
  *
  * `href` is where somebody arrives to read what membership is: the tiers
  * and the membership year live on Get Involved, and nobody should be asked
  * to pay before seeing them. The Give page's membership button points
- * here, not at PayPal, on purpose.
+ * here, not at Stripe, on purpose.
  *
- * `paypalUrl` is where the button in THAT section goes once the tiered
- * button exists. It falls back to an empty string rather than to the Give
- * page. Falling back to Give is what produced the loop this replaced:
- * Give sent you to Get Involved, and Get Involved sent you back to Give,
- * so the one thing a reader wanted to do was the one thing they could not.
- * A fallback that quietly points somewhere plausible is worse than no
- * fallback, because it looks like it works.
+ * `tiers` are the four levels, each its own Stripe Payment Link (a yearly
+ * subscription that renews on the day the member joined), created 23
+ * December 2026. Every link collects a name and billing address, which the
+ * written acknowledgment needs, and returns the member to
+ * /thank-you/membership/. Stripe emails its own receipt; ours follows.
+ * Change a price at Stripe and here together, never one without the other.
  */
 export const membership = {
   href: "/get-involved/#membership",
   label: "Join the Friends",
-  /**
-   * PayPal hosted button, created 17 September 2026 and named there
-   * "Website * Membership". A duplicate of the gift button, so it carries
-   * the same logo, message and address collection.
-   *
-   *   Amounts        $25 / $100 / $250 presets, plus any amount
-   *   Recurring      Yearly only. NOT monthly: a membership renews once a
-   *                  year or it is not a membership
-   *   Complete URL   /thank-you/membership/
-   *   Cancel URL     /give/cancelled/, shared with the gift button
-   *
-   * FOUR TIERS ON THE SITE, THREE BUTTONS AT PAYPAL. PayPal caps presets
-   * at three, so Benefactor at $500 is typed into the Other box. The
-   * friction went on the top tier deliberately: somebody giving $500 has
-   * already decided and will type it, while a $25 joiner is often an
-   * impulse that a button is what catches. Get Involved carries a line
-   * saying so, and if a fourth preset ever becomes possible that line
-   * comes out.
-   */
-  paypalHostedButtonId: "KXJG5X8L5MBS8",
-  get paypalUrl() {
-    return this.paypalHostedButtonId
-      ? `https://www.paypal.com/donate/?hosted_button_id=${this.paypalHostedButtonId}`
-      : "";
-  },
+  tiers: [
+    { name: "Family", amount: 25, url: "https://buy.stripe.com/8x28wPfpM7YZ9E4cGQcEw03" },
+    { name: "Sponsor", amount: 100, url: "https://buy.stripe.com/aFa9ATfpM9338A00Y8cEw04" },
+    { name: "Patron", amount: 250, url: "https://buy.stripe.com/aFa5kD91ofrr7vWcGQcEw05" },
+    { name: "Benefactor", amount: 500, url: "https://buy.stripe.com/cNibJ1b9w7YZ17y6iscEw06" },
+  ],
 } as const;
 
 export const give = {
   href: "/give/",
   label: "Give",
   /**
-   * PayPal hosted button, created 17 September 2026 under the
-   * ORGANIZATION's PayPal account and named there "Website · General gift".
-   * A plain link, no JavaScript, so it cannot break if PayPal's script is
-   * slow or blocked. Filling this in is what takes the buttons on /give/
-   * out of their disabled state; nothing else on that page changes.
+   * Stripe Payment Links, created 23 December 2026 under the organization's
+   * Stripe account. Plain links, no JavaScript, so they cannot break if a
+   * script is slow or blocked. Each collects a name and billing address,
+   * because /give/ promises written acknowledgment and the IRS letter above
+   * $250, and returns the donor to /thank-you/gift/. The button on the
+   * Stripe page reads Donate.
    *
-   * How it is configured at PayPal's end, recorded here because none of it
-   * is visible from the code:
+   *   url                One time, donor chooses the amount. Suggests $50,
+   *                      minimum $5, maximum $10,000.
+   *   standingMonthlyUrl $5 a month per unit, donor sets the quantity
+   *                      (1 to 99), 5 by default, so $25 a month.
+   *   standingYearlyUrl  $25 a year per unit, donor sets the quantity
+   *                      (1 to 99), 4 by default, so $100 a year.
    *
-   *   Amounts        $50 / $250 / $1,000, plus any amount
-   *   Recurring      Monthly and yearly, both offered, one time by default.
-   *                  It was monthly only at first, to keep the yearly
-   *                  cadence for membership. The board chose both, so a
-   *                  yearly standing gift and a yearly membership now exist
-   *                  side by side. They are different things: a gift buys
-   *                  work, a membership joins the organization and carries
-   *                  advance notice of what it is doing. If people start
-   *                  confusing them, the Give card and the membership
-   *                  section are where to say the difference out loud.
-   *   Fee offset     Offered, unchecked by default
-   *   Addresses      Collected, because /give/ promises written
-   *                  acknowledgment and the IRS letter above $250
-   *   Complete URL   /thank-you/gift/
-   *   Cancel URL     /give/cancelled/
+   * Stripe cannot let a donor type their own amount on a recurring gift,
+   * which is why the standing gifts are built from units. The Stripe page
+   * shows the running total as the quantity changes.
    *
-   * The confirmed charity rate of 1.99% + $0.49 on domestic transactions
-   * applies automatically and needs nothing here.
+   * Fees: 2.9% + $0.30 per card gift until Stripe approves the nonprofit
+   * rate (2.2% + $0.30), requested 23 December 2026. Memberships stay at
+   * the standard rate either way.
+   *
+   * The PayPal hosted buttons this replaced (8E9UMX6TXW7A4 gift,
+   * KXJG5X8L5MBS8 membership) died with that account on 22 December 2026.
    */
-  paypalHostedButtonId: "8E9UMX6TXW7A4",
-  get paypalUrl() {
-    return this.paypalHostedButtonId
-      ? `https://www.paypal.com/donate/?hosted_button_id=${this.paypalHostedButtonId}`
-      : "/give/";
-  },
+  url: "https://donate.stripe.com/5kQ5kDa5scffg2sgX6cEw00",
+  standingMonthlyUrl: "https://donate.stripe.com/aFaaEXelI1AB17ydKUcEw01",
+  standingYearlyUrl: "https://donate.stripe.com/6oUdR9elI6UV03ufT2cEw02",
 } as const;
 
 /**

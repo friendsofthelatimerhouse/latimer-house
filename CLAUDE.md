@@ -63,16 +63,16 @@ npm run dev      # http://localhost:4321, or the next free port
 ## Where things live
 
 - `src/site.config.ts`: the single source of truth. Names, EIN, both
-  addresses, contact email, nav, PayPal button IDs, Kit form IDs, socials,
+  addresses, contact email, nav, Stripe payment links, Kit form IDs, socials,
   the `house` facts used for search data. Change a fact here, once.
   - `prelaunch`: false. True would noindex the whole site.
   - `showVisit`: false. The Visit page builds but stays unlinked until the
     house is open to visitors.
-  - `onlineGiving`: false since 23 December 2026, when PayPal deactivated
-    the organization's account. Give and Get Involved take gifts and
-    memberships by check only, with no payment links anywhere. Set it true
-    only once a new provider (Stripe is planned) is live and `give` and
-    `membership` point at it. Public copy never names PayPal or says why.
+  - `onlineGiving`: true. Gifts, standing gifts and memberships go through
+    Stripe Payment Links set in `give` and `membership.tiers` (Stripe account
+    opened 23 December 2026 after PayPal deactivated the old one). False
+    makes the site check only, with no payment links anywhere; the public
+    copy then never names a provider or says why.
 - `src/layouts/Base.astro`: head, meta, canonical, Open Graph, and the
   structured data graph (WebSite, the house as LandmarksOrHistoricalBuildings,
   the NGO). Pages that should never be in search pass `noindex`.

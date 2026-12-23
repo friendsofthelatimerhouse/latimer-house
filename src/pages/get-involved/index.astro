@@ -19,10 +19,10 @@ import GiveBand from "../../components/GiveBand.astro";
 import NewsletterBand from "../../components/NewsletterBand.astro";
 import { org, give, membership, mailingLine, onlineGiving } from "../../site.config";
 
-/* Same guard the Give page uses: the switch in site.config.ts AND a button.
-   With the switch off, there is no join button at all, only how to join by
-   check, and the checkout footnote is hidden. */
-const memberLive = onlineGiving && Boolean(membership.paypalHostedButtonId);
+/* Same guard the Give page uses: the switch in site.config.ts AND the
+   Stripe links. With the switch off, there are no join links at all, only
+   how to join by check, and the renewal footnote is hidden. */
+const memberLive = onlineGiving && membership.tiers.every((t) => Boolean(t.url));
 
 const stats = [
   { figure: "Workdays", label: "On the house itself" },
@@ -31,12 +31,20 @@ const stats = [
 ] as const;
 
 /** Membership tiers, in the canvas order. */
-const tiers = [
-  { amount: "$25", label: "Family. One household, for the year." },
-  { amount: "$100", label: "Sponsor." },
-  { amount: "$250", label: "Patron." },
-  { amount: "$500", label: "Benefactor." },
-] as const;
+const labels: Record<string, string> = {
+  Family: "Family. One household, for the year.",
+  Sponsor: "Sponsor.",
+  Patron: "Patron.",
+  Benefactor: "Benefactor.",
+};
+/* Amounts and links come from site.config.ts, so a price changes in one
+   place. Each tier is its own yearly Stripe Payment Link. */
+const tiers = membership.tiers.map((t) => ({
+  name: t.name,
+  amount: `$${t.amount}`,
+  label: labels[t.name],
+  url: t.url,
+}));
 ---
 
 <Base
@@ -132,61 +140,38 @@ const tiers = [
             <span class="tier__rule" aria-hidden="true"></span>
             <p class="tier__amount">{t.amount}</p>
             <p class="tier__label">{t.label}</p>
+            {memberLive && (
+              <p class="tier__join">
+                <a href={t.url} target="_blank" rel="noopener">
+                  Join as {t.name}
+                  <span class="btn__arrow" aria-hidden="true">&rarr;</span>
+                </a>
+              </p>
+            )}
           </li>
         ))}
       </ul>
 
       <div class="mem__column mem__column--foot" data-aos="fade-up">
-        {/* Forest rather than hewn, because this is a membership and not a
-            gift, and the site keeps those two things in different colors.
-
-            It used to point at the Give page, which made a loop: Give sent
-            you here to read the tiers, and this sent you back to Give. A
-            reader who wanted to join went round twice and arrived nowhere.
-            It now waits for its own tiered button and says so, the same way
-            the gift buttons waited for theirs. */}
-        <p class="mem__actions">
-          {memberLive ? (
-            <a
-              class="btn btn--join"
-              href={membership.paypalUrl}
-              target="_blank"
-              rel="noopener"
-            >
-              {membership.label}
-            </a>
-          ) : (
+        {/* Each tier carries its own Stripe link above, so there is no
+            single join button here any more. Online, this is the renewal
+            footnote; check only, it is how to join by post. It used to be a
+            button that pointed at the Give page, which made a loop: Give
+            sent you here to read the tiers, and this sent you back. */}
+        {memberLive ? (
+          <p class="mem__fine">
+            Membership renews each year on the day you join. To stop it, write
+            to <a href={`mailto:${org.email}`}>{org.email}</a> and we will.
+          </p>
+        ) : (
+          <p class="mem__actions">
             <span class="mem__note mem__note--check">
               Join by check for now. Make it payable to {org.legalName}, write
               membership and the tier in the memo, and mail it to {mailingLine}.
               Online joining is paused while we move it to a new provider.
             </span>
-          )}
-        </p>
-        {/* PayPal shows three amounts and an Other box, not four. Without
-            this line a Benefactor arrives expecting a $500 button, does not
-            find one, and has no way to know whether the tier is real.
-
-            Under the button rather than over it. It is a footnote about the
-            screen you are going to, not a condition on whether to press the
-            thing, and above it made the reader clear a technicality before
-            they were allowed to act. Italic for the same reason: an aside,
-            not part of the offer.
-
-            The Yearly sentence is here because PayPal cannot pre check that
-            box. There is no setting for it on a Donate button, deliberately
-            on their part, and the checkout opens on One Time. So somebody
-            can join, pay, and never renew without ever knowing there was a
-            choice. The only place to say so is the page they leave from.
-
-            It says "or leave it" on purpose. A single year is a real
-            membership under the terms above, not a mistake, and the sentence
-            should not read as though one option is the right one. */}
-        {memberLive && <p class="mem__fine">
-          The first three membership amounts are buttons at checkout.
-          Benefactor is entered as a custom amount. Check Yearly there to renew
-          on its own, or leave it and be a member for the one year.
-        </p>}
+          </p>
+        )}
       </div>
     </div>
   </section>
@@ -212,6 +197,38 @@ const tiers = [
     color: color-mix(in srgb, var(--parchment-300) 82%, transparent);
   }
 
+  .mem__fine a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+  }
+  .mem__fine a:hover { color: var(--text-on-dark); }
+
+  /* One join link per tier, styled like the card links on Give: small
+     capitals, on dark, warming to hewn on hover. */
+  .tier__join { margin-block-start: 1rem; }
+  .tier__join a {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    font-family: var(--font-body);
+    font-weight: 700;
+    font-size: var(--type-overline-size);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: var(--text-on-dark);
+    transition: color 260ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+  .tier__join a:hover,
+  .tier__join a:focus-visible { color: var(--hewn-300); }
+  .tier__join .btn__arrow {
+    transition: transform 260ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+  .tier__join a:hover .btn__arrow,
+  .tier__join a:focus-visible .btn__arrow { transform: translateX(0.25rem); }
+
   /* Parchment on forest, and small. It is housekeeping, not an ask. */
   .mem__note {
     display: block;
@@ -235,6 +252,7 @@ const tiers = [
   /* The tiers stack flush left on a phone, so the note does too. */
   @media (max-width: 47.99rem) {
     .mem__note--check { margin-inline: 0; text-align: left; }
+    .mem__fine { text-align: left; }
   }
   .mem__note a {
     color: inherit;
