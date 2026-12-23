@@ -268,6 +268,14 @@ export const give = {
   url: "https://donate.stripe.com/5kQ5kDa5scffg2sgX6cEw00",
   standingMonthlyUrl: "https://donate.stripe.com/aFaaEXelI1AB17ydKUcEw01",
   standingYearlyUrl: "https://donate.stripe.com/6oUdR9elI6UV03ufT2cEw02",
+  /**
+   * Stripe's customer portal, turned on 23 December 2026. A donor or member
+   * enters the email they gave at checkout, Stripe emails them a sign-in
+   * link, and from there they can stop a standing gift or a membership
+   * (it ends at the close of the period already paid for), update their
+   * card, and download receipts. No cancellation survey.
+   */
+  manageUrl: "https://billing.stripe.com/p/login/5kQ5kDa5scffg2sgX6cEw00",
 } as const;
 
 /**

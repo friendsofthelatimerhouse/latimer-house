@@ -72,7 +72,7 @@ const sections = [
          not what somebody choosing yearly is signing up for. */
       /* Two links, because Stripe keeps monthly and yearly as separate
          subscriptions. Each lets the donor set the amount in steps. */
-      { title: "A standing gift", body: "A standing gift of any size is the steadiest kind of help there is, because it lets us plan the work more than one season ahead. Monthly in steps of five dollars, or once a year in steps of twenty five, and it stops whenever you ask.", actions: [{ label: "Give monthly", href: give.standingMonthlyUrl }, { label: "Give yearly", href: give.standingYearlyUrl }] },
+      { title: "A standing gift", body: "A standing gift of any size is the steadiest kind of help there is, because it lets us plan the work more than one season ahead. Monthly in steps of five dollars, or once a year in steps of twenty five, and you can stop it yourself at any time.", actions: [{ label: "Give monthly", href: give.standingMonthlyUrl }, { label: "Give yearly", href: give.standingYearlyUrl }, { label: "Change or stop one", href: give.manageUrl }] },
     ] : [
       /* Check only. Four cards so the two column grid stays even. */
       { title: "By check", body: `${checkLine} Every check is acknowledged in writing.` },

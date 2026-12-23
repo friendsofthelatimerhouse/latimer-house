@@ -160,8 +160,9 @@ const tiers = membership.tiers.map((t) => ({
             sent you here to read the tiers, and this sent you back. */}
         {memberLive ? (
           <p class="mem__fine">
-            Membership renews each year on the day you join. To stop it, write
-            to <a href={`mailto:${org.email}`}>{org.email}</a> and we will.
+            Membership renews each year on the day you join. To change your
+            card or stop it, <a href={give.manageUrl} target="_blank" rel="noopener">manage
+            your membership</a>, or write to <a href={`mailto:${org.email}`}>{org.email}</a>.
           </p>
         ) : (
           <p class="mem__actions">
